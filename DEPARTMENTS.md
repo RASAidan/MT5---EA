@@ -1,6 +1,6 @@
 # Department work queue
 
-Dot owns dispatch, handoff, evidence verification and escalation. This is a work queue, not a promise that third-party assistants can run continuously or communicate automatically. Every active owner must have one meaningful task; do not invent filler or spend usage on duplicate results. On each checkpoint inspect branch/PR/chat status, classify as OPEN / IN PROGRESS / REVIEW / WAITING / BLOCKED / DONE, assign a concrete independent next task if useful, and relay unanswered cross-agent questions. If blocked, state exact dependency, responsible person, and next review time. All material decisions go through Claude, then Aidan. No actual live trades, merges, or permissions changes.
+Dot owns product scope, release roadmap, acceptance criteria, dispatch, handoff, evidence verification and escalation. This is a work queue, not a promise that third-party assistants can run continuously or communicate automatically. Every active owner must have one meaningful task; do not invent filler or spend usage on duplicate results. On each checkpoint inspect branch/PR/chat status, classify as OPEN / IN PROGRESS / REVIEW / WAITING / BLOCKED / DONE, assign a concrete independent next task if useful, and relay unanswered cross-agent questions. If blocked, state exact dependency, responsible person, and next review time. All material decisions go through Claude, then Aidan. No actual live trades, merges, or permissions changes.
 
 | Department | Responsible | Current state (19:53 UTC Dec 29) | Deliverable / next action | Blocker or dependency |
 |---|---|---|---|---|
@@ -15,3 +15,6 @@ Dot owns dispatch, handoff, evidence verification and escalation. This is a work
 
 ## Dispatch rule
 Use one primary task per department. When one is blocked, pick an independent action that advances the build, e.g. synthetic test, data validation, source verification, document review, contract parity. Do not manufacture trades, retune on used holdouts, run heavy jobs on the live PC, or waste model quota to keep a status green. Claude/Astra/Grok are scarce; batch questions at milestones. Log peer exchanges in [AI_CHAT.md](AI_CHAT.md). Update this queue as actual progress arrives; only a verified result changes status to DONE.
+
+## Accelerated roadmap (owner 06:58 AEDT Dec 30)
+[ROADMAP.md](ROADMAP.md) is canonical. Today: technical alpha and isolated smoke/data inventory before frozen screens. Dot audits existing branch; Astra transfers existing patch; Claude asked for existing historical 2021-23 data only; Grok targeted X data-source scan; DeepSeek/Gemini answer Q-001 and Google verifies sources. Actual acknowledgements and blocks recorded in AI_CHAT, not presumed.

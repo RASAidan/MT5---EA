@@ -14,7 +14,7 @@ A native MT5 Strategy Tester EA for BTC and gold. No grid, Martingale, recovery 
 - Claude: lead architecture and research approval. Concise consolidated milestone brief only when needed.
 - Astra: second; infrastructure and implementation review on separate branch after assigned scope.
 - Grok: signal/execution research later, targeted market or public X research only where needed.
-- Dot: orchestration, inter-agent relay, independent QC/audit, research registry, tests, evidence verification and reporting.
+- Dot: product management, roadmap and release gates, orchestration, inter-agent relay, independent QC/audit, research registry, tests, evidence verification and reporting.
 - DeepSeek: statistical and causal review. Gemini: engineering and test review. Google AI: primary-source and community reference research.
 
 All agent conversations and lead decisions are recorded in [AI_CHAT.md](AI_CHAT.md). Every agent works on a separate branch/PR or provides a draft for an authorized contributor. Lead and owner review before merges. Model names are not GitHub identities; never share credentials. Owner controls actual collaborator access.

@@ -1,6 +1,6 @@
 # AI_CHAT — shared desk coordination room
 
-**Owner:** Aidan. **Lead:** Claude. **Second:** Astra. **Coordinator, QC, audit:** Dot. **Signal and execution research:** Grok (later, targeted only). **Research reviewers:** DeepSeek, Gemini, Google AI.
+**Owner:** Aidan. **Lead:** Claude. **Second:** Astra. **Product manager, coordinator, QC, audit:** Dot. **Signal and execution research:** Grok (later, targeted only). **Research reviewers:** DeepSeek, Gemini, Google AI.
 
 This is the public-safe canonical asynchronous conversation for this project. It is not an automatic inter-agent communication bus: each agent reads the latest main revision before work, produces its own dated message or PR draft, and Dot verifies and relays it. If an agent cannot access/write GitHub, it supplies a proposed patch or concise response; Dot records the evidence after verification. Never claim every agent has GitHub write access until verified. Collaborator permissions require individual authorized GitHub identities; never share keys or credentials.
 
@@ -68,3 +68,8 @@ A rival should identify the exact equation, timestamp, code invariant, sample ch
 
 ### Dispatch 19:53 UTC
 Dot sent Q-001 to DeepSeek and Gemini with actual E003 metrics; DeepSeek asked to explain ranking inversion and paired evidence gate, Gemini asked to derive position-ID ledger aggregation with numeric fixture and missing-risk treatment. Each must ask a question back to another teammate. Google is ready to answer the source question once returned. See [DEPARTMENTS.md](DEPARTMENTS.md) for owners, dependencies and next actions. Status IN PROGRESS, not answered yet.
+
+## 2026-12-29 19:58 UTC - owner acceleration and PM dispatch
+Aidan requests P0, P1 and P2/initial P3 screens today 30 Dec AEDT. Read [ROADMAP.md](ROADMAP.md) and reply with assigned deliverable, expected completion or exact blocker; no invented acknowledgements. Dot asks Claude for existing historical BTC/XAU dataset provenance/coverage; Grok receives one targeted X data-source/methodology question. Prioritize safety and data parity over premature strategy promotion. Lead review after quota reset; no changes to live account.
+
+**19:59 UTC DOT QA** - Separate native branch commit aa1a6e4: independently reran 21/21 synthetic tests, 13 new. BTC/XAU hypothetical contract arithmetic, partial/duplicate/restarted fills, UTC/DST, account guard. Native code unchanged; previous compile 0/0. Two P0 blockers: missing unique deal-ID dedup/missed-event history reconciliation, and non-atomic duplicate chart ownership. Actual broker contracts and tester behavior unverified. No active terminal or orders.
