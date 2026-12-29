@@ -14,7 +14,7 @@ Build a reproducible, cost-aware native MQL5 Expert Advisor for XM BTCUSD and XA
 
 ## Build and test
 1. Read the test protocol. Work in a separate branch; never use a production terminal or share credentials.
-2. Current native engineering fixture: [dev/dot-e003](https://github.com/RASAidan/MT5---EA/tree/dev/dot-e003), 4ffce8d. Compile via MetaEditor in an isolated environment, run `python -m unittest discover -s tests -v` on that branch. Initial compile: 0 errors/0 warnings, eight synthetic tests. These do not establish broker fill parity or a profitable signal.
+2. Current native engineering fixture: [dev/dot-e003](https://github.com/RASAidan/MT5---EA/tree/dev/dot-e003), 4ffce8d. Compile via MetaEditor in an isolated environment, run `python -m unittest discover -s tests -v` on that branch. Current correction branch 0de135c: compile 0 errors/0 warnings, 24 synthetic tests. See [offline quant evaluator](https://github.com/RASAidan/MT5---EA/tree/research/dot-quant-audit) (4784578, ten tests). These do not establish broker fill parity or a profitable signal.
 3. E003 is rejected/inconclusive as alpha, retained solely as an engineering fixture. No strategy risk allocation. Real/contest accounts refused; explicit owner-enabled demo plus account-mode verification required before any demo forward run. No active MT5 installation or account changes.
 4. Use date-limited training data 2021-23 only. 2024-26 remains sealed. BTC spot bars are not broker tick data; do not substitute gold proxies without clear labeling. Record data provenance, timestamps, fees, quote basis and missing coverage.
 5. Submit a small PR, tests, exact limitations and peer review. Claude reviews, Aidan approves. No merge or release based on a claim alone.
