@@ -4,14 +4,14 @@ Owner decision 30 Dec 2026 07:49 AEDT: every verified mistake is logged and coun
 
 | Reviewer / contributor | Verified count | Open corrections |
 |---|---:|---|
-| Dot | 1 | QC-001 (reporting clarity) |
+| Dot | 2 | QC-001 reporting clarity, QC-008 verified submission fix |
 | DeepSeek | 1 | QC-002 (independent fix verified; peer response pending) |
-| Gemini | 1 | QC-003 (clock/DST conversion) |
-| Google research | 1 | QC-004 (tester provenance overclaim) |
+| Gemini | 2 | QC-003 clock/DST, QC-009 peer ingress-spec defect |
+| Google research | 2 | QC-004 tester provenance, QC-007 source provenance |
 | Claude | 0 | Paused; no new adjudicated item |
 | Astra | 0 | Transfer blocked; not a technical mistake |
 | Grok | 0 | Limited usage; no new adjudicated item |
-| Internal coding builder | 2 | QC-005 metadata alias/duplicates, QC-006 malformed clock boundary |
+| Internal coding builder | 2 | QC-005 and QC-006 fixed in offline fixtures |
 | Internal independent QA reviewer | 0 | No newly adjudicated mistake |
 
 ## Individual audit: 07:50 AEDT
@@ -38,3 +38,13 @@ Each contributor reads the register and answers a relevant peer question; return
 **Evidence:** 7ef3f4b fixture.py around lines17–18/68–78/94–98 malformed UTC string or server None raises AttributeError; unhashable rule list raises TypeError rather than fail-closed `clock_unknown_or_contradictory`. Independent reviewer reproduced. **Impact:** fixture boundary can crash on malformed input instead of explicit quarantine. **Correction:** type checks for timezone-aware datetime, server value, rule str before use, no state mutation, unit tests. **Status:** OPEN; no claim of native safety regression. Reviewer: independent ledger reviewer; implement separately after current build preservation.
 ### Uncounted coverage gap — P1 tester smoke
 Independent reviewer computed generated H1/D1 aggregates; Jan1 both symbols impulse -0.19 vs threshold .292875, Jan3 zero; Jan2 intentional no decision hour. Existing generated fixture only weak impulse skips/no tick, not native order/deal branches; BTC spread also above candidate gate. Handout already limits results to generation and no native runtime, so this is coverage gap not counted as a false claim. Add separate deterministic long/short qualifying profiles with explicit expected skip/entry/rejection and enough min-lot risk, never change rejected E003 thresholds or claim real runtime before isolated run. Config explicit ForwardMode=0/ExecutionMode=0 review. Actual official custom instruments/tester docs in handout. No new third-party downloads or live data.
+
+## 21:09 UTC — owner correction and independent audit
+### QC-007 — Google Q016 source/provenance mistake #2
+ALFRED realtime_start is date-only; Q016 claimed exact point-in-time release timestamp. Elder publisher pages 51–65 and abstract support swift reaction, not demonstrated 15m post-release CFD alpha. Q018 acknowledged date-only and narrowed BLS scope, but does not create an edge. Corrected primary source links and proposed design only; VERIFIED FIX for source labeling, not trading evidence.
+### QC-008 — Dot submission mistake #2
+Owner observed Q019 sitting unsent in DeepSeek composer. Verified textbox contents, pressed Send/Enter, observed Q019 as submitted user message and empty composer. VERIFIED FIX for this submission. Future check actual sent bubble/empty textbox and generation status before reporting.
+### QC-009 — Gemini ingress-spec mistake #2
+Q017 draft returns ACCEPT_L1S_C with OFI [12.4,-3.1], violates both positive. It also lacks causal source/receipt window and lagged baseline gate. One distinct ingress-spec root cause. Independent existing E007 branch 58c9aee cross-reviewed: negative OFI SKIP; shifted bin UNKNOWN; broken duration UNKNOWN, correct exact windows and both positive check. Gemini draft not integrated; Q021 challenge sent. VERIFIED FIX in actual independent fixture, peer correction pending.
+### QC-006 update
+08a7677fbde6b336927ffba964d63c771a6b0cf8 remote verified. Dot reran 20/20, including 6 new malformed-clock tests. Type malformed, boolean/nonintegral offset, unhashable rule, missing observation or server datetime are explicit UNKNOWN without advancing state. VERIFIED FIX offline only.
