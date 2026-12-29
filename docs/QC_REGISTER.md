@@ -65,3 +65,11 @@ FAIL incomplete/unscheduled returns admitted_new=1 though rejected; dict silentl
 
 ### QC-015 — Qwen onboarding example (mistake #1)
 90% low-regime win +$5/loss -$35 gives $1 not $5; -$37 conclusion also changes gross outcomes and mix instead of isolating static cost error. No claim of validated E007 (it is not breakout). Dot's corrected fixed-cohort example +$13 static vs -$19.50 conditional (gross $41, costs $28 vs $60.50), Qwen asked to acknowledge and derive causal criterion. OPEN peer correction; purely synthetic illustration.
+
+### QC-016 - Qwen conditional execution selection (mistake #2)
+Written draft excluded genuine unfavorable fills by an outcome-dependent >2 sigma filter and rejected favorable subsequent prices by assumption. This changes the intent cohort, rather than identifying missing or unreliable data. Retain both tails and all scheduled intents; mark missing evidence unresolved. Do not integrate the draft.
+
+### QC-017 - Qwen v0.01 causal cost draft (mistake #3)
+Written draft used timestamp without receipt/provenance, unbounded next quote, sorting could conceal duplicates, unknown complete-case selection, missing exact frozen IDs, missing reference flagged verified. One aggregate causal evidence and cohort integrity root cause. Challenge sent, draft not integrated. Qwen subsequent code was presented unexecuted; no correction credited before independent verification.
+
+Current verified mistake counters: Dot 2; DeepSeek 2; Gemini 4; Google 3; internal coding 3; Qwen 3; Z.ai 0 recorded. Z.ai's independent S16 mutation result useful, no native runtime claim. Counters are not rankings and do not imply full audit coverage.
