@@ -1,0 +1,9 @@
+LOCAL INTEGRATION 0.0.1-local-research-integration: 76 pinned source files verified
+Synthetic/reference tests only; no native execution, no trading, no real/market data.
+Python 3.13.12; expected tests 204
+............................................................................................................................................................................................................
+----------------------------------------------------------------------
+Ran 204 tests in 15.113s
+
+OK
+RESULT run=204 fail=0 error=0 skip=0

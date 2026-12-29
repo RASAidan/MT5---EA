@@ -1,0 +1,153 @@
+{
+  "schema_version": 1,
+  "synthetic": true,
+  "entity": "synthetic.example.invalid",
+  "symbol": "BTC.TEST",
+  "account_currency": "USD",
+  "profit_currency": "USD",
+  "margin_currency": "USD",
+  "contract": "BTC",
+  "contract_unit": "bitcoin_per_lot",
+  "price_unit": "USD_per_bitcoin",
+  "provenance": {
+    "kind": "synthetic_fixture",
+    "source_id": "fictional test fixture; not XM",
+    "sha256": "0000000000000000000000000000000000000000000000000000000000000000",
+    "coverage_basis": "documented_interval",
+    "effective_from_utc": "2021-01-01T00:00:00Z",
+    "effective_to_utc": "2021-02-01T00:00:00Z",
+    "captured_at_utc": "2021-01-04T00:00:00Z"
+  },
+  "spec": {
+    "calc_mode": "CFDLEVERAGE",
+    "trade_mode": "FULL",
+    "execution_mode": "MARKET",
+    "chart_mode": "BID",
+    "filling_modes": [
+      "IOC"
+    ],
+    "order_modes": [
+      "MARKET",
+      "SL"
+    ],
+    "expiration_modes": [
+      "GTC"
+    ],
+    "digits": 2,
+    "point": "0.01",
+    "tick_size": "0.01",
+    "contract_size": "1",
+    "tick_value_currency": "USD",
+    "tick_value_basis": "per_tick_per_lot",
+    "tick_value_profit": "0.01",
+    "tick_value_loss": "0.01",
+    "stops_level_points": 0,
+    "freeze_level_points": 0,
+    "volume": {
+      "min": "0.01",
+      "max": "100",
+      "step": "0.01",
+      "limit": "0"
+    },
+    "spread": {
+      "mode": "floating",
+      "observed_points": 10,
+      "bid": "40000.00",
+      "ask": "40000.10",
+      "observed_at_utc": "2021-01-04T12:00:00Z"
+    },
+    "margin": {
+      "account_mode": "RETAIL_HEDGING",
+      "zero_basis": "documented_formula_or_fallback",
+      "initial_per_lot": "0",
+      "maintenance_per_lot": "0",
+      "hedged_per_lot": "0",
+      "hedged_use_larger_leg": false,
+      "unit_currency": "USD",
+      "tier_model": "flat",
+      "tier_application": "whole_position",
+      "formula_source": "fictional flat rate, no broker claim",
+      "tiers": [
+        {
+          "up_to_lots": null,
+          "buy_initial_rate": "0.10",
+          "sell_initial_rate": "0.10",
+          "buy_maintenance_rate": "0.10",
+          "sell_maintenance_rate": "0.10"
+        }
+      ],
+      "stopout_mode": "PERCENT",
+      "stopout_threshold": "20"
+    }
+  },
+  "clock": {
+    "server_utc_offset_minutes": 120,
+    "offset_basis": "constant_documented_for_interval",
+    "source_id": "fictional January mapping"
+  },
+  "sessions": {
+    "basis": "weekly_UTC_for_effective_interval",
+    "source_id": "fictional UTC schedule",
+    "exception_source_id": "fictional holidays",
+    "weekly": [
+      {
+        "weekday_utc": 0,
+        "start_minute": 60,
+        "end_minute": 1320
+      },
+      {
+        "weekday_utc": 1,
+        "start_minute": 60,
+        "end_minute": 1320
+      },
+      {
+        "weekday_utc": 2,
+        "start_minute": 60,
+        "end_minute": 1320
+      },
+      {
+        "weekday_utc": 3,
+        "start_minute": 60,
+        "end_minute": 1320
+      },
+      {
+        "weekday_utc": 4,
+        "start_minute": 60,
+        "end_minute": 1320
+      }
+    ],
+    "exceptions": [
+      {
+        "date_utc": "2021-01-01",
+        "windows": []
+      }
+    ]
+  },
+  "costs": {
+    "commission": {
+      "status": "documented_zero",
+      "source_id": "fictional fees",
+      "units": "account_currency_per_lot_per_side",
+      "buy": "0",
+      "sell": "0"
+    },
+    "swap": {
+      "status": "documented_zero",
+      "source_id": "fictional disabled swap",
+      "mode": "DISABLED",
+      "units": "none",
+      "long": "0",
+      "short": "0",
+      "weekday_multipliers_utc": [
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0
+      ],
+      "rollover_minute_utc": 1320
+    }
+  }
+}

@@ -1,0 +1,386 @@
+{
+  "base": "5ce9320233ff1d1f7a3081a27c39d1a52660fc57",
+  "source_files": {
+    "docs/BROKER_CONTRACT_GATE.md": {
+      "commit": "c48e0a70d9e1dc18dae6b4a89f4903c83224c963",
+      "ref": "origin/research/dot-contract-spec",
+      "sha256": "de65c1797957ee0435818701ed0eae80207ccc4b06ed372924c96fe811c2db15"
+    },
+    "docs/E003_NATIVE.md": {
+      "commit": "0de135ce9680cf503752e6e57b277d5aca8e0621",
+      "ref": "origin/dev/dot-e003",
+      "sha256": "c5fb0b3af7df858aa6c19e349444ae831913b286279fbda6fcd8b19ee607fda6"
+    },
+    "observer/DemoQuoteObserver.mq5": {
+      "commit": "1aac72125c9269bf5040826838bd84e606c1062d",
+      "ref": "origin/research/dot-demo-quote-recorder",
+      "sha256": "689357f3425be73e4215c4ec7f0fe07ec419773e619d055362c25e43d0b6825c"
+    },
+    "research/SYNTHETIC_IMPULSE_CONTROL.md": {
+      "commit": "dc3e57419bfbdb59d1d7bb3f1a5f08ce8af87a79",
+      "ref": "origin/research/dot-synthetic-impulse-control",
+      "sha256": "a52c111308bb87104c5344b2c98ce59f1e758a255078be685bbe103f1b9b1806"
+    },
+    "research/broker_contract_validator.py": {
+      "commit": "c48e0a70d9e1dc18dae6b4a89f4903c83224c963",
+      "ref": "origin/research/dot-contract-spec",
+      "sha256": "a91c858b6b0142d9026d3a17c0c7f125cb5b012bf5338c4a30eb5a20962e7f1e"
+    },
+    "research/clock_audit/HANDOUT.md": {
+      "commit": "08a7677fbde6b336927ffba964d63c771a6b0cf8",
+      "ref": "origin/research/dot-clock-input-fix",
+      "sha256": "254dbbf00c504d2fdd6c65fbe198067b79b922b806f23e479047abfbbb6c648f"
+    },
+    "research/clock_audit/__init__.py": {
+      "commit": "08a7677fbde6b336927ffba964d63c771a6b0cf8",
+      "ref": "origin/research/dot-clock-input-fix",
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    "research/clock_audit/fixture.py": {
+      "commit": "08a7677fbde6b336927ffba964d63c771a6b0cf8",
+      "ref": "origin/research/dot-clock-input-fix",
+      "sha256": "0b686b705f9b216b2c7cc7a27f89e3c34393c788597af67ba186c8b5a655bc1f"
+    },
+    "research/demo_quote_recorder/HANDOUT.md": {
+      "commit": "1aac72125c9269bf5040826838bd84e606c1062d",
+      "ref": "origin/research/dot-demo-quote-recorder",
+      "sha256": "4563adefd74df10f731ee83c4cc8cd96b0dc43d83bf00f47c3b7ab3b8bac2445"
+    },
+    "research/demo_quote_recorder/__init__.py": {
+      "commit": "1aac72125c9269bf5040826838bd84e606c1062d",
+      "ref": "origin/research/dot-demo-quote-recorder",
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    "research/demo_quote_recorder/reference.py": {
+      "commit": "1aac72125c9269bf5040826838bd84e606c1062d",
+      "ref": "origin/research/dot-demo-quote-recorder",
+      "sha256": "d4ca54035a0662849dfc436cdb973cecd3865ea488e3d8bec32d25c0d85b79ef"
+    },
+    "research/e007_ingress/HANDOUT.md": {
+      "commit": "58c9aee3201d4c62967b3633639e00b57482c40c",
+      "ref": "origin/research/dot-e007-ingress",
+      "sha256": "3aaaab4f549a2b1cb22ff37cebfea5c23bb9303603079194ac8b781a0d8fb006"
+    },
+    "research/e007_ingress/__init__.py": {
+      "commit": "58c9aee3201d4c62967b3633639e00b57482c40c",
+      "ref": "origin/research/dot-e007-ingress",
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    "research/e007_ingress/example.py": {
+      "commit": "58c9aee3201d4c62967b3633639e00b57482c40c",
+      "ref": "origin/research/dot-e007-ingress",
+      "sha256": "df701a34b5a76cb6aebdc1a41fa45e70aa67054fe225f07806af352ca8947080"
+    },
+    "research/e007_ingress/fixture.py": {
+      "commit": "58c9aee3201d4c62967b3633639e00b57482c40c",
+      "ref": "origin/research/dot-e007-ingress",
+      "sha256": "8b664200a2f7799331df4e6bcb90bd285d82faa5db43744b10279d9401fced24"
+    },
+    "research/economic_label/HANDOUT.md": {
+      "commit": "add7a116c7f4debb627b3c6f90a1a848deb62e7c",
+      "ref": "origin/research/dot-economic-determinism-fix",
+      "sha256": "ca574f1d83eb008f51641060007d383b8a7c8d17a5acb1ed4abbcf10f5058067"
+    },
+    "research/economic_label/__init__.py": {
+      "commit": "add7a116c7f4debb627b3c6f90a1a848deb62e7c",
+      "ref": "origin/research/dot-economic-determinism-fix",
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    "research/economic_label/fixture.py": {
+      "commit": "add7a116c7f4debb627b3c6f90a1a848deb62e7c",
+      "ref": "origin/research/dot-economic-determinism-fix",
+      "sha256": "75d427b082490020bf2658e288aa11c11885e2d28a051807c7ac18a1986a25e6"
+    },
+    "research/estimator_controls/HANDOUT.md": {
+      "commit": "0bedc4820eee17de812da881ea717a963c154efc",
+      "ref": "origin/research/dot-estimator-controls",
+      "sha256": "7a1590e08fed17b1eef0b0e2a877aa2b235ac366d0e052d2b37af248f01b2349"
+    },
+    "research/estimator_controls/__init__.py": {
+      "commit": "0bedc4820eee17de812da881ea717a963c154efc",
+      "ref": "origin/research/dot-estimator-controls",
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    "research/estimator_controls/harness.py": {
+      "commit": "0bedc4820eee17de812da881ea717a963c154efc",
+      "ref": "origin/research/dot-estimator-controls",
+      "sha256": "327ced4cebf0c46ac851f2a18cbc3751ac85aa21afb9ed02b14f51ab0adc211a"
+    },
+    "research/native_ledger_smoke/HANDOUT.md": {
+      "commit": "f1e3bb98f3a8df059b0c0a0ccf7f100b4d5aac43",
+      "ref": "origin/research/dot-native-ledger-smoke",
+      "sha256": "b55f7ff5c028d5de1edf860bbf72ad325afb0d6af0959f6ccc123ae3e175d666"
+    },
+    "research/native_ledger_smoke/RECEIPT_GATE.md": {
+      "commit": "b9177d20e69b7f5c73f4b0ad66a9e5d9a7197622",
+      "ref": "origin/research/dot-native-receipt-gate",
+      "sha256": "9aba95508049e66b74a867fc73ea4fc1d93de5d3ac77429db644484d6b3f14c6"
+    },
+    "research/native_ledger_smoke/SEMANTIC_DISCRIMINATORS.md": {
+      "commit": "c0e8782d1d43c0d3fef2019fe7eb31ad22910a68",
+      "ref": "origin/research/dot-ledger-semantic-discriminators",
+      "sha256": "df330117e3eb639ef00eadc67ea295edb85abf458fa1ed32936e65be786955b2"
+    },
+    "research/native_ledger_smoke/__init__.py": {
+      "commit": "f1e3bb98f3a8df059b0c0a0ccf7f100b4d5aac43",
+      "ref": "origin/research/dot-native-ledger-smoke",
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    "research/native_ledger_smoke/receipt_gate.py": {
+      "commit": "b9177d20e69b7f5c73f4b0ad66a9e5d9a7197622",
+      "ref": "origin/research/dot-native-receipt-gate",
+      "sha256": "63de77107cb2e7e493edd7baa47175ed29d7ecffcaa8bfe1ba60d1f374330756"
+    },
+    "research/native_ledger_smoke/reference.py": {
+      "commit": "f1e3bb98f3a8df059b0c0a0ccf7f100b4d5aac43",
+      "ref": "origin/research/dot-native-ledger-smoke",
+      "sha256": "333071eb0a3e51c4b3afd2c0ca6d3ec760b44a5f267d76ddbc600df672fece28"
+    },
+    "research/ownership_audit/HANDOUT.md": {
+      "commit": "a3bbf1198f2493b4d8b174ccd9ff74e8d5f2ac0c",
+      "ref": "origin/research/dot-ownership-quarantine",
+      "sha256": "8b1dbf8380dd7ae579626f875d758008d2e456c0bd78737c666c5131b82554e5"
+    },
+    "research/ownership_audit/__init__.py": {
+      "commit": "a3bbf1198f2493b4d8b174ccd9ff74e8d5f2ac0c",
+      "ref": "origin/research/dot-ownership-quarantine",
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    "research/ownership_audit/model.py": {
+      "commit": "a3bbf1198f2493b4d8b174ccd9ff74e8d5f2ac0c",
+      "ref": "origin/research/dot-ownership-quarantine",
+      "sha256": "8a3f65bcbeb719932e3ef6677c1f290a5ac092e0502b1ebb31ed7bf831391ebf"
+    },
+    "research/quant_audit/README.md": {
+      "commit": "478457837e3253de0c381dfab6e17a88fb20fc29",
+      "ref": "origin/research/dot-quant-audit",
+      "sha256": "75803cab24968b5c13743a127f426dee0f8aaf4a9b04d7a4ea14ed2c95984a88"
+    },
+    "research/quant_audit/__init__.py": {
+      "commit": "478457837e3253de0c381dfab6e17a88fb20fc29",
+      "ref": "origin/research/dot-quant-audit",
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    "research/quant_audit/evaluator.py": {
+      "commit": "478457837e3253de0c381dfab6e17a88fb20fc29",
+      "ref": "origin/research/dot-quant-audit",
+      "sha256": "312fbff9a30dc888f17e48c003a3444af2fd9be1e9063c354a9224a7a7422667"
+    },
+    "research/quant_audit/examples.py": {
+      "commit": "478457837e3253de0c381dfab6e17a88fb20fc29",
+      "ref": "origin/research/dot-quant-audit",
+      "sha256": "ce7c56f60bdf95b536ad866aa02c4e44dd0fe67c91c399d109a4c836954f435e"
+    },
+    "research/selection_audit/HANDOUT.md": {
+      "commit": "0c05dd3734ad2ebd822e602e7830b801a5f249fc",
+      "ref": "origin/research/dot-maxt-selection",
+      "sha256": "ab7bdbf16c15a33672767f7346bbdd5a02e20c8995fa374fd3df716402103398"
+    },
+    "research/selection_audit/__init__.py": {
+      "commit": "0c05dd3734ad2ebd822e602e7830b801a5f249fc",
+      "ref": "origin/research/dot-maxt-selection",
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    "research/selection_audit/example.py": {
+      "commit": "0c05dd3734ad2ebd822e602e7830b801a5f249fc",
+      "ref": "origin/research/dot-maxt-selection",
+      "sha256": "3903cf6b40e247b776e2c8e882a5efbdb8f2de57f0f6d2e04f2c2f991a85bcb2"
+    },
+    "research/selection_audit/max_t.py": {
+      "commit": "0c05dd3734ad2ebd822e602e7830b801a5f249fc",
+      "ref": "origin/research/dot-maxt-selection",
+      "sha256": "3806cedad8b28af72594f8dc6e3324b66393d8fba2e4c3fe0e6dc97a1a4604f8"
+    },
+    "research/synthetic_impulse_control.py": {
+      "commit": "dc3e57419bfbdb59d1d7bb3f1a5f08ce8af87a79",
+      "ref": "origin/research/dot-synthetic-impulse-control",
+      "sha256": "131844a9a67eca8bf48f920f2e5afaaa5327b90ad02c692e8853036695868679"
+    },
+    "research/synthetic_smoke/HANDOUT.md": {
+      "commit": "16510ec240511bbdb0eef2566859a11a191c7e91",
+      "ref": "origin/research/dot-smoke-audit-fix",
+      "sha256": "e3dc4716570e043d064a4196ffe74704a4e8622ebb6afe5c78ce5e43e16b0e97"
+    },
+    "research/synthetic_smoke/__init__.py": {
+      "commit": "16510ec240511bbdb0eef2566859a11a191c7e91",
+      "ref": "origin/research/dot-smoke-audit-fix",
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    "research/synthetic_smoke/fixture.py": {
+      "commit": "16510ec240511bbdb0eef2566859a11a191c7e91",
+      "ref": "origin/research/dot-smoke-audit-fix",
+      "sha256": "891c71c15c8a84e420a9baa895451204cc6a8646c8aec45c1ade6710c5b5051b"
+    },
+    "research/synthetic_smoke/qa_profiles.py": {
+      "commit": "16510ec240511bbdb0eef2566859a11a191c7e91",
+      "ref": "origin/research/dot-smoke-audit-fix",
+      "sha256": "a31cccf53f69d93524fef71678a6e22bc9e3aa956e102886adbfacc5c0b64c18"
+    },
+    "research/xau_opening_range/HANDOUT.md": {
+      "commit": "095c43234ed85dd3db4af21230a0a0ef326f68b3",
+      "ref": "origin/research/dot-xau-opening-range-qa",
+      "sha256": "b9505444c78b95d37a42740ad4ae913d863d3e96e91b399cf5eb5ce7661389fa"
+    },
+    "research/xau_opening_range/__init__.py": {
+      "commit": "095c43234ed85dd3db4af21230a0a0ef326f68b3",
+      "ref": "origin/research/dot-xau-opening-range-qa",
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    "research/xau_opening_range/fixture.py": {
+      "commit": "095c43234ed85dd3db4af21230a0a0ef326f68b3",
+      "ref": "origin/research/dot-xau-opening-range-qa",
+      "sha256": "49a811ebf0701140831a47fe6b7cf24753bb445665e1d15c1d8321c5ed58d263"
+    },
+    "smoke/NativeLedgerSmoke.mq5": {
+      "commit": "f1e3bb98f3a8df059b0c0a0ccf7f100b4d5aac43",
+      "ref": "origin/research/dot-native-ledger-smoke",
+      "sha256": "f03bae8f99e561233326efcb7de4bebdcacd935029d7e359bceaf00f8a3cfcb3"
+    },
+    "smoke/expected_ledger.txt": {
+      "commit": "f1e3bb98f3a8df059b0c0a0ccf7f100b4d5aac43",
+      "ref": "origin/research/dot-native-ledger-smoke",
+      "sha256": "f1996e4b745c5c706c522721657893840aa0264779a36620435c6d8662ee7a25"
+    },
+    "src/E003SessionImpulse.mq5": {
+      "commit": "0de135ce9680cf503752e6e57b277d5aca8e0621",
+      "ref": "origin/dev/dot-e003",
+      "sha256": "fded54d8d47dfc3b712f50bc1f8aafb52bc6d1ad9708cdfe7d9607ffe4eccb33"
+    },
+    "src/include/Reconcile.mqh": {
+      "commit": "0de135ce9680cf503752e6e57b277d5aca8e0621",
+      "ref": "origin/dev/dot-e003",
+      "sha256": "e0864837707b70ab9615a6f1e2c4263a4b7e4426d98c3ed016b616b354b52517"
+    },
+    "src/include/Risk.mqh": {
+      "commit": "0de135ce9680cf503752e6e57b277d5aca8e0621",
+      "ref": "origin/dev/dot-e003",
+      "sha256": "3e3fbfd7d34a2a89df35e040d6f4ba4803b1ac038863a94971314a09e2865d68"
+    },
+    "src/include/Session.mqh": {
+      "commit": "0de135ce9680cf503752e6e57b277d5aca8e0621",
+      "ref": "origin/dev/dot-e003",
+      "sha256": "514270c4ac2d241a3a76ecdb51c92966f7fbf98c397566f98e404fa71eb18c3b"
+    },
+    "src/include/Signal.mqh": {
+      "commit": "0de135ce9680cf503752e6e57b277d5aca8e0621",
+      "ref": "origin/dev/dot-e003",
+      "sha256": "cd34537f96d438c75cc777d17e0e275bc0e86cbfa6855105736f775b12f88b88"
+    },
+    "tests/E003_QA_AUDIT.md": {
+      "commit": "0de135ce9680cf503752e6e57b277d5aca8e0621",
+      "ref": "origin/dev/dot-e003",
+      "sha256": "9d2f038ae7028ab64cf1d517e14fd7b8f7d350e4a6ed12d5082e38201718483c"
+    },
+    "tests/fixtures/synthetic_btc.json": {
+      "commit": "c48e0a70d9e1dc18dae6b4a89f4903c83224c963",
+      "ref": "origin/research/dot-contract-spec",
+      "sha256": "d74cbdb2ced3dd2cfe4c197a04c31c8693e45f95ae42a978e5d91910d130b607"
+    },
+    "tests/fixtures/synthetic_xau.json": {
+      "commit": "c48e0a70d9e1dc18dae6b4a89f4903c83224c963",
+      "ref": "origin/research/dot-contract-spec",
+      "sha256": "6824fbf86836da20b14f9a5d4b5a3d8c8d7b6fba41a804505861b6410869e511"
+    },
+    "tests/test_broker_contract_validator.py": {
+      "commit": "c48e0a70d9e1dc18dae6b4a89f4903c83224c963",
+      "ref": "origin/research/dot-contract-spec",
+      "sha256": "122be3ca151a50bfe5b0a7f480301aca03b501f269e54ccd80a39c4a9b7e3653"
+    },
+    "tests/test_clock_audit.py": {
+      "commit": "08a7677fbde6b336927ffba964d63c771a6b0cf8",
+      "ref": "origin/research/dot-clock-input-fix",
+      "sha256": "d817e3f793af01c2ad3176d86dbdd5b7c4a0a73e9aaea30b437265022fb0cd8e"
+    },
+    "tests/test_clock_malformed.py": {
+      "commit": "08a7677fbde6b336927ffba964d63c771a6b0cf8",
+      "ref": "origin/research/dot-clock-input-fix",
+      "sha256": "ce9862413280f6417861fdb23786fe47224378641b7ea4b97db54caf81a1a0de"
+    },
+    "tests/test_demo_quote_recorder.py": {
+      "commit": "1aac72125c9269bf5040826838bd84e606c1062d",
+      "ref": "origin/research/dot-demo-quote-recorder",
+      "sha256": "65ae3a563e3c91ff7647b8554056432d8e6160cf7dab45a4ca77560f8226b95a"
+    },
+    "tests/test_e003.py": {
+      "commit": "0de135ce9680cf503752e6e57b277d5aca8e0621",
+      "ref": "origin/dev/dot-e003",
+      "sha256": "6fcff2850aa26c1b6562fa19c715644ffe286989858fdde1154bddab18492cfc"
+    },
+    "tests/test_e003_safety.py": {
+      "commit": "0de135ce9680cf503752e6e57b277d5aca8e0621",
+      "ref": "origin/dev/dot-e003",
+      "sha256": "f067eacce7a0ccb688ed256f54a09f5b704521a961a177c01a3d7b8ab36b3cd0"
+    },
+    "tests/test_e007_ingress.py": {
+      "commit": "58c9aee3201d4c62967b3633639e00b57482c40c",
+      "ref": "origin/research/dot-e007-ingress",
+      "sha256": "9619b6dd40a7efa1d2c9e47907d65c067981e3c3cf882dae028897b8bf518ea4"
+    },
+    "tests/test_economic_determinism.py": {
+      "commit": "add7a116c7f4debb627b3c6f90a1a848deb62e7c",
+      "ref": "origin/research/dot-economic-determinism-fix",
+      "sha256": "b12ea4295ad7726fac1f8db670ef62cd394a351a20de0e7cb9c59f04c7d39038"
+    },
+    "tests/test_economic_label.py": {
+      "commit": "add7a116c7f4debb627b3c6f90a1a848deb62e7c",
+      "ref": "origin/research/dot-economic-determinism-fix",
+      "sha256": "0ade29ed9db142b1ba5bdc0e015e3689e02f664e7df961213b56652ffff8abe4"
+    },
+    "tests/test_estimator_controls.py": {
+      "commit": "0bedc4820eee17de812da881ea717a963c154efc",
+      "ref": "origin/research/dot-estimator-controls",
+      "sha256": "f19cc7ebb87f4c09489b612c1e47b9d795d3c160712a3bff084034ab0e17c212"
+    },
+    "tests/test_native_ledger_semantics.py": {
+      "commit": "c0e8782d1d43c0d3fef2019fe7eb31ad22910a68",
+      "ref": "origin/research/dot-ledger-semantic-discriminators",
+      "sha256": "ec5faf341d3fafab26390d7a97a76e08577dd6cde08324d8047a0d04e9dcab3b"
+    },
+    "tests/test_native_ledger_smoke.py": {
+      "commit": "f1e3bb98f3a8df059b0c0a0ccf7f100b4d5aac43",
+      "ref": "origin/research/dot-native-ledger-smoke",
+      "sha256": "ab51b5f20851427054db29739ea2a5b97785dc4f01c13e725d21f819c7758e80"
+    },
+    "tests/test_native_receipt_gate.py": {
+      "commit": "b9177d20e69b7f5c73f4b0ad66a9e5d9a7197622",
+      "ref": "origin/research/dot-native-receipt-gate",
+      "sha256": "960e4da8b81092fbdd7c8bca799af88b70fbe71bcb696a17f7a6ffc5cafeec2e"
+    },
+    "tests/test_ownership_quarantine.py": {
+      "commit": "a3bbf1198f2493b4d8b174ccd9ff74e8d5f2ac0c",
+      "ref": "origin/research/dot-ownership-quarantine",
+      "sha256": "8696b44ae414b4c2a60e167bd04f24f20d3198ea15a54d368b6a5038e39c7acf"
+    },
+    "tests/test_quant_audit.py": {
+      "commit": "478457837e3253de0c381dfab6e17a88fb20fc29",
+      "ref": "origin/research/dot-quant-audit",
+      "sha256": "b0ecb80b3c754b8f31594a94bc45a78051f94615c729a23ed922f96ce0161a99"
+    },
+    "tests/test_selection_audit.py": {
+      "commit": "0c05dd3734ad2ebd822e602e7830b801a5f249fc",
+      "ref": "origin/research/dot-maxt-selection",
+      "sha256": "a7fa73f8be1df9a9bafca91b34fc4e5eff19278642202f69043a17e0af946394"
+    },
+    "tests/test_smoke_audit_fix.py": {
+      "commit": "16510ec240511bbdb0eef2566859a11a191c7e91",
+      "ref": "origin/research/dot-smoke-audit-fix",
+      "sha256": "bc9d60fe310f88db4c13437f60aacf6061822b3c187816cf079b4329e4289283"
+    },
+    "tests/test_synthetic_impulse_control.py": {
+      "commit": "dc3e57419bfbdb59d1d7bb3f1a5f08ce8af87a79",
+      "ref": "origin/research/dot-synthetic-impulse-control",
+      "sha256": "aad19cba1cd4e5c299452a62b007fcce457c95ddc140b749a4f0abee48a816ef"
+    },
+    "tests/test_synthetic_smoke.py": {
+      "commit": "16510ec240511bbdb0eef2566859a11a191c7e91",
+      "ref": "origin/research/dot-smoke-audit-fix",
+      "sha256": "89606c2599ed131a7552f4962302eebf8399d3abe385aae185112f5a94baf337"
+    },
+    "tests/test_xau_opening_range.py": {
+      "commit": "095c43234ed85dd3db4af21230a0a0ef326f68b3",
+      "ref": "origin/research/dot-xau-opening-range-qa",
+      "sha256": "55a62df9fae8a1fd641e48a305728c0ab360d83898e7d82eed28cd536d55c966"
+    }
+  },
+  "version": "0.0.1-local-research"
+}

@@ -1,0 +1,15 @@
+{
+  "accounts": false,
+  "artifact_kind": "independently assembled source-only offline QA candidate",
+  "base_commit": "5ce9320233ff1d1f7a3081a27c39d1a52660fc57",
+  "demo_observer": "source only, not installed or captured",
+  "expected_tests": 204,
+  "imported_files": 76,
+  "market_data": false,
+  "native_execution": false,
+  "not_codex_commit": "b0c8684 (not reproduced or claimed)",
+  "source_provenance_sha256": "d47f323f0c4448131c79a01bf2e8ab619134d216877ad4570c36d631eccd46b2",
+  "status": "offline synthetic mechanics only",
+  "strategy1": "synthetic XAU fixed UTC opening-range matched-null QA; not approved trading",
+  "version": "0.0.1-local-research-integration"
+}
