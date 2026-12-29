@@ -1,0 +1,31 @@
+# QC and mistake register
+
+Owner decision 30 Dec 2026 07:49 AEDT: every verified mistake is logged and counted, including Dot. This is a root-cause and correction register, not a competition; do not award blame for honest blockers, unavailable access, untested ideas or disagreements. Counter starts at this checkpoint (including the currently adjudicated findings). Earlier documented issues remain historical context, not blanket retrospective scores. One entry per distinct verified root cause; same error across messages is not counted twice. Use OPEN, FIX PROPOSED, VERIFIED FIX, or WITHDRAWN; retain history and counter even after fix. If overturned, mark withdrawn and adjust counter with reason. Each checkpoint append new verified mistakes and corrections, including evidence, impact, proposed fix, independent retest and responsible reviewer. Never claim a peer generated code when only a written proposal exists. No credentials, raw private data, or user-account results in public records.
+
+| Reviewer / contributor | Verified count | Open corrections |
+|---|---:|---|
+| Dot | 1 | QC-001 (reporting clarity) |
+| DeepSeek | 1 | QC-002 (statistical test construction) |
+| Gemini | 1 | QC-003 (clock/DST conversion) |
+| Google research | 1 | QC-004 (tester provenance overclaim) |
+| Claude | 0 | Paused; no new adjudicated item |
+| Astra | 0 | Transfer blocked; not a technical mistake |
+| Grok | 0 | Limited usage; no new adjudicated item |
+| Internal engineering review | 0 | Separate fixture review pending; zero means no recorded verified mistake, not proof of perfection |
+
+## Individual audit: 07:50 AEDT
+
+### QC-001 — Dot / communication (owner-designated mistake #1)
+**Evidence:** Owner flagged unclear progress about DeepSeek; Q013 was a written proposal and was not committed or executed by DeepSeek. Earlier acknowledgement of departments working could confuse written analysis with repository implementation. **Impact:** Owner cannot distinguish research from delivery. **Correction:** Report state precisely: ASKED / ANSWERED / PATCH PROPOSED / IMPLEMENTED / TESTED / PUSHED / MERGED, with commit and test proof. Do not mark any stage until verified. **Status:** FIX PROPOSED, audit next checkpoint messages and handout. Reviewer: owner + independent QC.
+
+### QC-002 — DeepSeek / Q013 selection test
+**Evidence:** proposed A = [20,-15,20,-15,0] bps in five weeks; mean=2, sum squared deviations=1230, SE=sqrt(1230/20)=7.842. Even naive one-sided normal lower 2-1.645*7.842=-10.90 bp. Thus fixture is not a demonstration that multiplicity changes a positive naive inference. Separate concern with same design: absolute max-T is two-sided; zero-SE fallback mixes raw bp and standardized t; missing trace assertion is only a comment. **Impact:** misleading proof and invalid units for one corner case. **Correction:** Q015 dispatched; require naive one-sided lower >0 but simultaneous common-week lower <=0, explicit zero-SE and incomplete-family refusal, executable no-fill/missing checks. Independent implementation assigned; no result yet. **Status:** OPEN. Reviewer: Dot, independent coding worker.
+
+### QC-003 — Gemini / Q012 timezone conversion
+**Evidence:** used UTC+420 minutes as though New-York-plus-7 hours were a UTC+7 offset. On 2022-03-20 14:35 UTC, NY EDT is 10:35 and hypothetical server is 17:35 (UTC+3), not 21:35. On 2022-10-30 US daylight saving still active until Nov6, not EST as asserted. Duplicate local wall hour can map to two distinct UTC instants; do not dedup by display. **Impact:** false session admission or skip. **Correction:** independent `research/dot-clock-safety` 7ef3f4b tested actual tzdata calendar, 14/14; still no real XM offset proof. Send peer the corrected vector and require independent review. **Status:** FIX VERIFIED for offline synthetic fixture only; native integration remains open. Reviewer: Dot + independent coding worker.
+
+### QC-004 — Google research / Q014 provenance overclaim
+**Evidence:** correctly noted upstream provenance unknown but also asserted count/log agreement proves zero generated fallback, and proposed zero fallback messages for our generated M1 smoke. Official https://www.metatrader5.com/en/terminal/help/algotrading/tick_generation documents generated fallback; no guarantee absence of warnings proves per-interval purity, and Model=0 intentionally generates ticks. Lack of M1 data also makes inference from zero stored ticks conditional. **Impact:** smoke could be mislabeled real tick parity. **Correction:** Q016 dispatched; report smoke-only, use source manifest and explicit model, unknown intervals quarantine; no source authenticity claim from hash/count/log alone. **Status:** FIX PROPOSED (new reviewer response pending). Reviewer: Dot, Gemini.
+
+### Checkpoint instructions
+Each contributor reads the register and answers a relevant peer question; return evidence and retest or a clear blocker. Dot must invite correction of its own math, decisions and claims. Do not count a real policy or research limitation as a contributor error. No penalty for reporting a negative result. Claude paused; no new prompt. Astra/Grok scarce; relay concise consolidated requests only when necessary.

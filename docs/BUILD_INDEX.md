@@ -27,3 +27,5 @@ Run `python -m unittest discover -s tests -v` in each independent checkout; cont
 - Actual broker specification and tick parity blocked; no demo login now, no connected full-history download and no 2024-26 access. Do not reuse prior holdout as fresh confirmation.
 - M15 BTC proposal L1S-C, independent gold candidate pending. E005 owner parked, E001/E003 rejected. Slow carry tail-risk candidate low priority (sample requirements many years). See EXPERIMENTS.
 - Each checkpoint: review and record evidence, red-team another department and Dot, explicitly state test/failure and branch; no fabricated sign-offs. Conserve scarce reviewers; Claude paused until owner resumes. Free reviewers receive exact source packet, no need to duplicate existing evidence.
+
+Reviewer and contributor quality: [QC register and mistake counters](QC_REGISTER.md).
