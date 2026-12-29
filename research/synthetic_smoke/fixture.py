@@ -10,6 +10,8 @@ import hashlib
 import json
 from pathlib import Path
 
+from .qa_profiles import PROFILES, EXPECTED, profile_spec, qa_close_ticks
+
 UTC = timezone.utc
 MINUTE = timedelta(minutes=1)
 SCHEMA = ("date","time","open","high","low","close","tickvol","volume","spread")
@@ -36,11 +38,16 @@ def plan(symbol, year):
     return start,test_start,end,gap
 
 
-def meta(symbol,year):
+def fixture_spec(symbol,year,profile="baseline"):
+    start,test_start,_,_=plan(symbol,year)
+    return profile_spec(SPECS[symbol],profile,int((test_start-start).total_seconds()//60))
+
+
+def meta(symbol,year,profile="baseline"):
     start,test_start,end,(ga,gb)=plan(symbol,year)
-    spec=SPECS[symbol]
+    spec=fixture_spec(symbol,year,profile)
     count=int((end-start).total_seconds()//60)-int((gb-ga).total_seconds()//60)
-    return {
+    m = {
         "manifest_version":1,"generator":GENERATOR,"synthetic_only":True,
         "symbol":symbol,"smoke_year":year,"csv_name":symbol+".csv",
         "schema":list(SCHEMA),"separator":",","header_rows":1,
@@ -60,6 +67,12 @@ def meta(symbol,year):
         "expected_rows":count,
         "test_kind":"generated-ticks smoke only; no profitability or fill claims",
     }
+    if profile != "baseline":
+        day, path = EXPECTED[profile]
+        m.update(profile=profile, generator="ras.synthetic-m1.qa.v2",
+                 expected_gate_date=f"{year}-01-{day:02d}",
+                 expected_shadow_path=path)
+    return m
 
 
 def price_ticks(i,base):
@@ -73,18 +86,27 @@ def price_format(ticks):
     return f"{ticks//100}.{ticks%100:02d}"
 
 
-def row_at(t,i,spec):
-    close=price_ticks(i,spec["base_ticks"])
-    op=price_ticks(i-1,spec["base_ticks"])
+def bar_ticks(i,spec):
+    def price(j):
+        if "qa_profile" in spec:
+            return qa_close_ticks(j,spec)
+        return price_ticks(j,spec["base_ticks"])
+    close=price(i)
+    op=price(i-1)
     high=max(op,close)+2+(i%3)
     low=min(op,close)-2-(i%4)
+    return op,high,low,close
+
+
+def row_at(t,i,spec):
+    op,high,low,close=bar_ticks(i,spec)
     return (t.strftime("%Y.%m.%d"),t.strftime("%H:%M"),price_format(op),price_format(high),
             price_format(low),price_format(close),str(5+i%11),"0",str(spec["spread_points"]))
 
 
-def expected_rows(symbol,year):
+def expected_rows(symbol,year,profile="baseline"):
     start,_,end,(ga,gb)=plan(symbol,year)
-    spec=SPECS[symbol]
+    spec=fixture_spec(symbol,year,profile)
     t=start
     i=0
     while t<end:
@@ -152,21 +174,36 @@ def validate_rows(rows,expected,spread_points):
     return count
 
 
+def _unique_object(pairs):
+    result={}
+    for key,value in pairs:
+        if key in result:
+            raise ValueError("duplicate JSON manifest field: "+key)
+        result[key]=value
+    return result
+
+
+def _canonical(obj):
+    # json serialization distinguishes True/1/1.0; dict equality does not.
+    return json.dumps(obj,sort_keys=True,separators=(",",":"),ensure_ascii=True,allow_nan=False)
+
+
 def validate(directory):
     root=Path(directory)
     manifest_path=root/"manifest.json"
     if manifest_path.is_symlink() or not manifest_path.is_file():
         raise ValueError("missing/nonlocal manifest")
-    manifest=json.loads(manifest_path.read_text(encoding="utf-8"))
+    manifest=json.loads(manifest_path.read_text(encoding="utf-8"),object_pairs_hook=_unique_object)
     if not isinstance(manifest,dict):
         raise ValueError("manifest must be object")
     symbol,year=manifest.get("symbol"),manifest.get("smoke_year")
-    expected=meta(symbol,year) # rejects unknown or real symbol names
+    profile=manifest.get("profile","baseline")
+    expected=meta(symbol,year,profile) # rejects unknown or real symbol names
     digest=manifest.get("sha256")
     if (not isinstance(digest,str) or len(digest)!=64
             or any(c not in "0123456789abcdef" for c in digest)):
         raise ValueError("invalid checksum")
-    if manifest!={**expected,"sha256":digest}:
+    if _canonical(manifest)!=_canonical({**expected,"sha256":digest}):
         raise ValueError("unverified/tampered manifest")
     path=root/expected["csv_name"] # never trust path from manifest
     if path.is_symlink() or not path.is_file() or checksum(path)!=digest:
@@ -175,7 +212,7 @@ def validate(directory):
         reader=csv.reader(f)
         if tuple(next(reader,()))!=SCHEMA:
             raise ValueError("M1 header mismatch")
-        count=validate_rows(reader,expected_rows(symbol,year),SPECS[symbol]["spread_points"])
+        count=validate_rows(reader,expected_rows(symbol,year,profile),expected["spec"]["spread_points"])
     if count!=expected["expected_rows"]:
         raise ValueError("unexpected exact row count")
     return manifest
@@ -201,7 +238,9 @@ Period=H1
 FromDate={year}.01.01
 ToDate={year}.01.04
 Model=0
+ExecutionMode=0
 Optimization=0
+ForwardMode=0
 UseLocal=1
 UseRemote=0
 UseCloud=0
@@ -224,15 +263,15 @@ def _write_templates(root):
     return verified
 
 
-def generate(directory,symbol,year):
-    m=meta(symbol,year) # validate before any write
+def generate(directory,symbol,year,profile="baseline"):
+    m=meta(symbol,year,profile) # validate before any write
     root=Path(directory)
     root.mkdir(parents=True,exist_ok=False)
     path=root/m["csv_name"]
     with path.open("x",encoding="ascii",newline="") as f:
         w=csv.writer(f,lineterminator="\n")
         w.writerow(SCHEMA)
-        w.writerows(expected_rows(symbol,year))
+        w.writerows(expected_rows(symbol,year,profile))
     m["sha256"]=checksum(path)
     (root/"manifest.json").write_text(json.dumps(m,indent=2,sort_keys=True)+"\n",encoding="ascii")
     return _write_templates(root)
@@ -245,10 +284,11 @@ def main(argv=None):
     g.add_argument("--symbol",choices=tuple(SPECS),required=True)
     g.add_argument("--year",type=int,choices=(2022,2023),required=True)
     g.add_argument("--output",required=True)
+    g.add_argument("--profile",choices=PROFILES,default="baseline")
     v=sub.add_parser("validate")
     v.add_argument("--directory",required=True)
     args=p.parse_args(argv)
-    result=generate(args.output,args.symbol,args.year) if args.cmd=="generate" else validate(args.directory)
+    result=generate(args.output,args.symbol,args.year,args.profile) if args.cmd=="generate" else validate(args.directory)
     print(json.dumps({"verified":True,"symbol":result["symbol"],"rows":result["expected_rows"],
                       "range":result["range"],"sha256":result["sha256"],
                       "kind":result["test_kind"]},indent=2))
