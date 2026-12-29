@@ -65,3 +65,6 @@ No agent may mark its own proposal QC-passed. Only Dot verifies execution/test e
 
 ### What a useful answer looks like
 A rival should identify the exact equation, timestamp, code invariant, sample choice or execution assumption that breaks a proposal. Provide a small verifiable example (or source/code link), propose an alternative with a frozen falsifier and state which decisions change. The original proposer must respond before the issue is closed. Use the experiment registry for substantive new hypotheses, and this log to carry questions/answers; do not keep asking for more generic strategies.
+
+### Dispatch 19:53 UTC
+Dot sent Q-001 to DeepSeek and Gemini with actual E003 metrics; DeepSeek asked to explain ranking inversion and paired evidence gate, Gemini asked to derive position-ID ledger aggregation with numeric fixture and missing-risk treatment. Each must ask a question back to another teammate. Google is ready to answer the source question once returned. See [DEPARTMENTS.md](DEPARTMENTS.md) for owners, dependencies and next actions. Status IN PROGRESS, not answered yet.

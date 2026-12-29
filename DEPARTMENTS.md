@@ -1,0 +1,17 @@
+# Department work queue
+
+Dot owns dispatch, handoff, evidence verification and escalation. This is a work queue, not a promise that third-party assistants can run continuously or communicate automatically. Every active owner must have one meaningful task; do not invent filler or spend usage on duplicate results. On each checkpoint inspect branch/PR/chat status, classify as OPEN / IN PROGRESS / REVIEW / WAITING / BLOCKED / DONE, assign a concrete independent next task if useful, and relay unanswered cross-agent questions. If blocked, state exact dependency, responsible person, and next review time. All material decisions go through Claude, then Aidan. No actual live trades, merges, or permissions changes.
+
+| Department | Responsible | Current state (19:53 UTC Dec 29) | Deliverable / next action | Blocker or dependency |
+|---|---|---|---|---|
+| Lead/architecture | Claude | WAITING | Read AI_CHAT, prioritize review and sign off phase gates | Usage reset 21:00 AEDT; app opened, brief was not sent because computer control stopped. Do not repeatedly poke. |
+| Infrastructure | Astra (#2) | REVIEW / BLOCKED TRANSFER | Existing a0947b8 patch, independent fixtures, manifest/CI/isolated launcher review | Push HTTP 401; requested existing artifact transfer only, no reruns. Dot retrieves and checks. |
+| Native EA engineering | Dot | REVIEW | Remote dev/dot-e003 4ffce8d, 8/8 synthetic, compile 0/0; review demo guard and broker parity | No isolated real-tick tester or actual demo outcome yet. Aidan wires demo separately. |
+| Signal/execution | Grok | WAITING | Review evidence-backed new signal or execution contract after lead review | Conserve quota; no unnecessary queries. Prior X scan complete; do not treat social posts as edge. |
+| Quant statistics | DeepSeek | IN PROGRESS | Q-001 numerical R/notional ranking, paired evidence gate, questions back to Gemini and Google | E002 requires broker bid/ask ticks; no fake reconstruction. |
+| Architecture/test adversary | Gemini | IN PROGRESS | Q-001 ledger invariant, partial fills/restarts fixture, question to DeepSeek and Google | Await response and Dot audit. |
+| Primary research | Google AI | REVIEW | E003 research sources checked; next answer specific source/contract questions from Gemini/DeepSeek | Await those questions; no redundant browsing or retuning rejected signal. |
+| QC/audits/report | Dot | IN PROGRESS | Receive, cross-relay, test and record replies; publish audit and show unresolved issues | No merge until lead reviews and Aidan authorizes. |
+
+## Dispatch rule
+Use one primary task per department. When one is blocked, pick an independent action that advances the build, e.g. synthetic test, data validation, source verification, document review, contract parity. Do not manufacture trades, retune on used holdouts, run heavy jobs on the live PC, or waste model quota to keep a status green. Claude/Astra/Grok are scarce; batch questions at milestones. Log peer exchanges in [AI_CHAT.md](AI_CHAT.md). Update this queue as actual progress arrives; only a verified result changes status to DONE.
