@@ -92,6 +92,9 @@ class NativeVirtualTests(unittest.TestCase):
         self.assertIn("ObservedBar bars[7]",s)
         self.assertIn("ClaimDemoDay()",s)
         self.assertIn("VERIFIED_NO_SIGNAL",s)
+        self.assertIn("detached_incomplete_calendar_slot",s)
+        self.assertIn("same_vendor_ms_changed_quote",s)
+        self.assertIn("!MathIsValidNumber(gross)",s)
         self.assertIn('InpUseHypotheticalCost=false',s)
         self.assertIn('SymbolInfoTick(_Symbol,tick)',s)
 

@@ -23,6 +23,7 @@ ObservedBar bars[7];
 double prior_widths[20];
 int width_count=0;
 long day=-1,last_raw=-1;
+double last_bid=0,last_ask=0;
 long quote_wall_lo=0,quote_wall_hi=0,quote_mono_lo=0,quote_mono_hi=0;
 bool day_bad=false,decision_done=false,outcome_done=false,virtual_open=false,io_ok=true,first_tick=true;
 string decision_state="unknown";
@@ -279,7 +280,10 @@ void FinalizeSession(const long utc_ms,const MqlTick &tick)
    }
    double exit_price=virtual_side>0?tick.bid:tick.ask;
    double gross=10000.0*virtual_side*(exit_price-virtual_entry)/virtual_entry;
-   string net=InpUseHypotheticalCost?DoubleToString(gross-InpExtraRoundTripCostBps,8):"";
+   double scenario_net=gross-InpExtraRoundTripCostBps;
+   if(!MathIsValidNumber(gross) || (InpUseHypotheticalCost && !MathIsValidNumber(scenario_net)))
+   { WriteLedger("scheduled_outcome","UNKNOWN","nonfinite_virtual_return",utc_ms,tick.time_msc); return; }
+   string net=InpUseHypotheticalCost?DoubleToString(scenario_net,8):"";
    WriteLedger("scheduled_outcome","VIRTUAL_ONLY",InpUseHypotheticalCost?"fixed_horizon_hypothetical_extra_cost":"fixed_horizon_gross_only_actual_cost_unknown",utc_ms,tick.time_msc,
                tick.bid,tick.ask,exit_price,DoubleToString(gross,8),net);
 }
@@ -323,8 +327,14 @@ void OnTick()
    { day_bad=true; return; }
    long utc_ms=tick.time_msc-(long)InpVendorUtcOffsetMinutes*60000;
    if(utc_ms<=0 || (last_raw>=0 && tick.time_msc<last_raw)) { day_bad=true; return; }
+   if(last_raw==tick.time_msc)
+   {
+      if(tick.bid!=last_bid || tick.ask!=last_ask)
+      { day_bad=true; WriteLedger("quality","UNKNOWN","same_vendor_ms_changed_quote",utc_ms,tick.time_msc); }
+      return; // repeated snapshot not a proven new tick
+   }
    long previous_raw=last_raw;
-   last_raw=tick.time_msc;
+   last_raw=tick.time_msc; last_bid=tick.bid; last_ask=tick.ask;
    if(!MQLInfoInteger(MQL_TESTER))
    {
       // Local UTC is a second-granularity bracket, not verified broker clock.
@@ -350,7 +360,13 @@ void OnTick()
 }
 void OnDeinit(const int reason)
 {
-   if(virtual_open) WriteLedger("virtual_exit","UNKNOWN","detached_unresolved",0,0);
+   if(virtual_open) { virtual_open=false; WriteLedger("virtual_exit","UNKNOWN","detached_unresolved",0,0); }
+   if(day>=0 && Weekday(day) && !outcome_done)
+   {
+      outcome_done=true;
+      if(!WriteLedger("scheduled_outcome","UNKNOWN","detached_incomplete_calendar_slot",0,0))
+         Print("Strategy1 scheduled outcome unavailable; reconcile external master schedule");
+   }
    if(journal!=INVALID_HANDLE)
    {
       WriteLedger("stop","RESEARCH_ONLY","owner_stop_or_deinit",0,0);
