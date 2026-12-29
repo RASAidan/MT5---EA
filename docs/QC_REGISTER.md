@@ -13,6 +13,8 @@ Owner decision 30 Dec 2026 07:49 AEDT: every verified mistake is logged and coun
 | Grok | 0 | Limited usage; no new adjudicated item |
 | Internal coding builder | 3 | QC-005, QC-006, QC-011 fixed offline |
 | Internal independent QA reviewer | 0 | No newly adjudicated mistake |
+| Z.ai | 0 | Onboarding initial review pending |
+| Qwen | 1 | QC-015 conditional cost illustration |
 
 ## Individual audit: 07:50 AEDT
 
@@ -60,3 +62,6 @@ validate_match_key checks blacklist but is never called inside actual nearest() 
 Proposed .tkc monthly headers as proof of exact 17 daily endpoints and no generated data; coarse directory existence/header cannot establish daily tick-level coverage/provenance. Q026 challenges, no proof claim from metadata alone. OPEN.
 ### QC-014 — Gemini Q024 restart replay draft inconsistent admission
 FAIL incomplete/unscheduled returns admitted_new=1 though rejected; dict silently overwrites duplicate prior keys, lacks prior manifest, registered-arm and atomic commit validation. Q027 asks immutable pre/post hash and rejection no mutation. No code integrated. OPEN.
+
+### QC-015 — Qwen onboarding example (mistake #1)
+90% low-regime win +$5/loss -$35 gives $1 not $5; -$37 conclusion also changes gross outcomes and mix instead of isolating static cost error. No claim of validated E007 (it is not breakout). Dot's corrected fixed-cohort example +$13 static vs -$19.50 conditional (gross $41, costs $28 vs $60.50), Qwen asked to acknowledge and derive causal criterion. OPEN peer correction; purely synthetic illustration.
