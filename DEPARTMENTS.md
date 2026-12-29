@@ -27,3 +27,9 @@ Gemini Q007 follow-up CAS pre-provisioning; Google Q006 real-tick interval verif
 
 ## 20:17 UTC checkpoint
 Claude ACTIVE native desktop historical evidence and lead QC. Astra replied limited local lessons/transfer blocker. Grok prior lessons answered, DeepSeek Q009, Gemini Q010 and Google Q011 assigned. Quant-audit separate research branch verified pushed 4784578 (10 tests). Dot will collect and adjudicate; no duplicate historical experiments until Claude review.
+
+## 20:26 UTC / 07:26 AEDT - owner decision and profitability work
+- Claude remains technical lead, PAUSED until Aidan explicitly resumes; no new requests or usage credits. Preserve any completed review without claiming sign-off. Lead approval stays an outstanding release gate.
+- All departments: update DEV_HANDOUT and AI_CHAT at every 30-minute checkpoint with exact deliverable, evidence/tests, defects or blockers, next action/owner, and peer questions. Review each other, challenge assumptions, and avoid duplicate research. Dot verifies and consolidates. Astra/Grok targeted only; DeepSeek, Gemini and Google AI continue independent research on profitability rather than optimizing in-sample returns.
+- Verified native branch 0de135c: 24 synthetic tests, clean compile; quant-audit 4784578: 10 synthetic tests. Neither proves a profitable EA. Astra transfer blocked; broker history/parity and true isolated tester not yet verified. E001/E003 rejected; E005 remains draft pending prior-study overlap, no retest or sealed-data access.
+- Next tasks: DeepSeek Q009 cost-adjusted winner selection and missingness; Gemini Q010 causal time/session, bid/ask and gap fixtures; Google Q011 primary sources/provenance and permissible quote coverage. Record replies and challenge one another. For any new signal establish a frozen mechanism, independent benchmarks, fees/spread/funding/slippage and falsification; no forced profitability claims.
