@@ -1,9 +1,9 @@
 # Architecture decision record: MQL5 + Python, optional Rust
 
 ## MQL5 native runtime
-Broker symbol/session/margin rules, tick events and order accounting live in MetaTrader. Native .mq5 -> .ex5 runs under Strategy Tester. No live adapter in this phase. Keep pure signal/risk functions deterministic and separate from tester execution. Use CopyRates/CopyBuffer with completed bars, SymbolInfoTick for bid/ask, SymbolInfo* for dynamic specifications, OrderCalcProfit/Margin, OrderCheck, and OnTradeTransaction for simulated fills. OnInit fails outside MQL_TESTER; all order paths also assert that guard. Use distinct strategy magic and isolated tester profile. No DLLs or external network dependency.
+Broker symbol/session/margin rules, tick events and order accounting live in MetaTrader. Native .mq5 -> .ex5 runs under Strategy Tester. No live adapter in this phase. Keep pure signal/risk functions deterministic and separate from tester execution. Use CopyRates/CopyBuffer with completed bars, SymbolInfoTick for bid/ask, SymbolInfo* for dynamic specifications, OrderCalcProfit/Margin, OrderCheck, and OnTradeTransaction for simulated fills. The implemented E003 prototype defaults to MQL_TESTER; explicitly enabled hedging demo is the only permitted forward account mode. OnInit and every order path assert the guard; real/contest accounts are rejected. Use distinct strategy magic and isolated tester profile. No DLLs or external network dependency.
 
-Proposed modules (not implemented):
+Modular design (see E003_NATIVE.md for current implementation; fuller ledger/launcher and evaluation remain proposed):
 - `src/EAResearch.mq5`: orchestration, guard, state machine.
 - `src/include/Signal.mqh`: frozen signal; no order calls.
 - `Risk.mqh`: tick-value-aware sizing rounded down to broker step; skip below min lot; account for fees, slip, margin and exposure.

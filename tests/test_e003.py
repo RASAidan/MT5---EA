@@ -1,0 +1,82 @@
+"""Synthetic E003 reference fixtures. No network, broker data or orders."""
+import math
+import unittest
+from dataclasses import dataclass
+
+@dataclass
+class Bar:
+    t: int
+    o: float
+    h: float
+    l: float
+    c: float
+
+def tr(b, prev):
+    return max(b.h-b.l, abs(b.h-prev), abs(b.l-prev))
+
+def signal(h, d, noon):
+    if len(h) != 243 or len(d) != 21:
+        return 0, "missing_history"
+    for bars in (h, d):
+        if any(b.l <= 0 or b.o <= 0 or b.c <= 0 or b.h < max(b.o,b.c)
+               or b.l > min(b.o,b.c) for b in bars):
+            return 0, "invalid_bar"
+        if any(b.t <= a.t for a,b in zip(bars,bars[1:])):
+            return 0, "nonmonotonic"
+    if [b.t for b in h[-3:]] != [noon-3600,noon,noon+3600]:
+        return 0, "missing_session_bars"
+    if d[-1].t+86400 > noon:
+        return 0, "unclosed_daily"
+    atr_d = sum(tr(d[i],d[i-1].c) for i in range(1,21))/20
+    atr_h = sum(tr(h[i],h[i-1].c) for i in range(227,241))/14
+    impulse = math.log(h[242].c/h[240].c)
+    slow = math.log(h[240].c/h[0].c)
+    if atr_d <= 0 or atr_h <= 0:
+        return 0, "zero_range"
+    if abs(impulse) < .25*atr_d/h[240].c:
+        return 0, "weak_impulse"
+    if impulse*slow <= 0:
+        return 0, "trend_mismatch"
+    return (1 if impulse>0 else -1), "qualifies"
+
+def lots(target, step):
+    return round(math.floor(target/step+1e-9)*step,8) if min(target,step)>0 else 0
+
+def fixture(direction=1):
+    noon = 50*86400+12*3600
+    h=[]
+    for i in range(243):
+        c=100+direction*i*.01
+        if i>=241: c+=direction*(i-240)*.4
+        h.append(Bar(noon+(i-241)*3600,c,c+.15,c-.15,c))
+    d=[Bar((29+i)*86400,100,101,99,100) for i in range(21)]
+    return h,d,noon
+
+class E003Fixtures(unittest.TestCase):
+    def test_both_directions(self):
+        for side in (-1,1):
+            self.assertEqual(signal(*fixture(side)),(side,"qualifies"))
+    def test_missing_and_duplicate(self):
+        h,d,n=fixture()
+        self.assertEqual(signal(h[:-1],d,n)[1],"missing_history")
+        h[-1].t=h[-2].t
+        self.assertEqual(signal(h,d,n)[1],"nonmonotonic")
+    def test_no_lookahead(self):
+        h,d,n=fixture()
+        d[-1].t=n
+        self.assertEqual(signal(h,d,n)[1],"unclosed_daily")
+    def test_mismatch(self):
+        h,d,n=fixture()
+        h[-1].c=99; h[-1].l=98
+        self.assertEqual(signal(h,d,n)[1],"trend_mismatch")
+    def test_weak(self):
+        h,d,n=fixture()
+        h[-1].c=h[-3].c; h[-1].l=h[-3].c-.1
+        self.assertEqual(signal(h,d,n)[1],"weak_impulse")
+    def test_round_down(self):
+        self.assertEqual(lots(.0199,.01),.01)
+        self.assertEqual(lots(.0099,.01),0)
+        self.assertEqual(lots(.02,.01),.02)
+
+if __name__=="__main__":
+    unittest.main()
