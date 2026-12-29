@@ -1,0 +1,30 @@
+experiment_id: E___
+owner: ""
+status: proposed
+mechanism: ""
+source_urls: []
+data:
+  symbol: ""
+  source: ""
+  timeframe: ""
+  timezone: UTC
+  allowed_start: "2021-01-01"
+  allowed_end: "2023-12-31"
+  sealed_data: "2024-2026"
+  checksum: ""
+signal:
+  feature_cutoff: ""
+  direction_rule: ""
+  entry: ""
+  exit: ""
+  invalidation: ""
+  nonoverlap: ""
+costs:
+  base: ""
+  stress: ""
+benchmark: ""
+minimum_sample: 100
+minimum_weeks: 26
+validation: "chronological, weekly-block bootstrap, multiple-testing adjustment"
+kill_criteria: ""
+execution_mode: research_only

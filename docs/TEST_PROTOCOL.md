@@ -1,0 +1,13 @@
+# Test protocol (freeze before evaluation)
+
+## 1. Data / independence
+Record exact instrument and contract size, exchange/broker/source, data date range, time basis (UTC vs broker server/DST), granularity, gap/duplicate checks, tick and spread coverage, checksum and permitted split. BTC spot exchange bars are a proxy for BTC CFD; a gold-backed token is not XAU CFD. No copying private data to GitHub. Practice 2021–23 only. Sealed 2024–26 stays unopened unless owner authorizes a specific frozen test; keep chronological embargo >= maximum hold. Never report training performance as out-of-sample.
+
+## 2. Execution model
+Market entry on next eligible observed bid/ask; exit at opposite quote. Use actual tester commissions, swaps, funding where applicable; model partial fill/rejection, size step, min lot, min stop/freeze distances, adverse gaps and spread spikes. Stress twice typical observed spread and realistic adverse slippage/current broker constraints; use explicit proxy costs if no actual ticks. Don't double-count spread already embedded in quotes. If coarse bars hit both stop/target, assume adverse-first, or reject ambiguous path; stop gaps fill at worse observed price. No same-bar lookahead or assuming TP price fills during gaps. Stop is not guaranteed. Run one instrument at a time initially.
+
+## 3. Benchmarks/gates
+- Fixed rule, no further tuning on evaluation period. Log all variants and sources including failures. Compare flat cash, matched time/volatility/side random signals with identical sizing/cost/exit, and simple baseline. Report per symbol separately.
+- Score dollar and R net P&L, per opportunity and per trade, expected value, hit rate, downside tail/max drawdown, profit factor, fees/commission/spread/swap, trade frequency, rejection counts, and month/market regime slices. Include trade distribution, no cherry-picked win rate.
+- Screen 2021–23; reject net <=0 or failure under stress. For confirmation require >=100 independent non-overlapping outcomes over >=26 weeks, positive lower 95% weekly-block bootstrap confidence bound on net expectancy and incremental benefit, and no catastrophic regime concentration. Correct for all tested variants (pre-registered Holm/FDR). Insufficient sample = inconclusive, not pass. No production risk after only exploratory screens.
+- Use an isolated portable MetaTrader profile with no production credentials, no DLLs/live trading, no account changes, and tester local agents only. M1 OHLC/generated ticks smoke only; real-tick validation separate when available. Broker history sync may load unrelated dates; do not run a sync that violates sealed-data constraints. Record errors/rejections, tester quality and actual pass/fail.

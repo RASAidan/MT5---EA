@@ -1,0 +1,10 @@
+# AGENTS — engineering and research contract
+
+1. Owner sets scope. Planning phase: do not change the existing live environment, broker settings, open orders, or the existing local EA. Research/testing only. No unattended live trading or funding.
+2. Work in your own branch (`research/<agent>-<experiment>` or `dev/<agent>-<feature>`). Commit small diffs. Open a PR with rationale, tests, limitations and exact evidence. No force pushes, direct pushes to main after bootstrap, or merges without owner approval. Never share credentials or use someone else's account.
+3. Keep repository public-safe: no passwords, private keys, account identifiers, personal positions, raw private journals, unlicensed data, tokens, compiled binaries or machine-specific paths. Record only public-safe aggregate metrics and citations. Review diff before publishing.
+4. Use closed bars and receive-time data. No future data, no reusing holdouts, no unstated fills. All variants get IDs; rejection is progress. Existing sealed 2024–26 data are not to be opened. A 2021–23 screen is exploratory, never proof of edge.
+5. MQL5 native EA and Python reference/research by default. Rust only for a demonstrated offline replay/throughput bottleneck; never replace broker-real-tick verification. No DLL requirement in initial build.
+6. All submissions must retain an unconditional Strategy Tester-only execution guard. Do not install into active MT5. Any production changes require a separate owner decision and security review.
+7. Use free research assistants for targeted primary sources, statistical review and architecture. Grok for concise market/X observations or critical independent check; Astra for a consolidated implementation brief after design freeze. Do not repeatedly ask costly assistants the same thing. No invented external findings or profitability claims.
+8. Before proposing an idea, state mechanism, exact signal, execution, cost, benchmark, sample gate, failure conditions and data availability. Compare independently; challenge each other with evidence, not consensus.

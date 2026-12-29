@@ -1,0 +1,13 @@
+# Research / code review
+- Experiment or feature ID:
+- Signal and causal timestamp:
+- Evidence / data provenance:
+- Reference and independent benchmark:
+- Cost, fill and broker assumptions:
+- Test commands/results, sample size, CI:
+- Falsification and failure case:
+- Known limitations:
+- Tester-only guard checked: yes/no/not applicable
+- Secrets/account data/holdouts excluded: yes/no
+- Files changed:
+- Owner decision needed:
