@@ -1,6 +1,6 @@
 # Experiment registry
 
-Status vocabulary: PROPOSED / FROZEN / EXPLORE / REJECT / INCONCLUSIVE / CONFIRMED (independent). No confirmed strategy.
+Status vocabulary: PARKED / PROPOSED / FROZEN / EXPLORE / REJECT / INCONCLUSIVE / CONFIRMED (independent). No confirmed strategy.
 
 | ID | Hypothesis | Status | Evidence / next gate |
 |---|---|---|---|
@@ -9,13 +9,13 @@ Status vocabulary: PROPOSED / FROZEN / EXPLORE / REJECT / INCONCLUSIVE / CONFIRM
 | E002 | Quote compression after a temporary spread shock, fixed horizon reversal | PROPOSED / DATA BLOCKED | Requires broker bid/ask tick sequence and actual session spread; not reconstructible from OHLC. Specify persistent spread window, compression cutoff, fixed horizon, matched null before data. |
 | E003 | Session impulse aligned with slow trend | REJECT FOR RISK / INCONCLUSIVE (BTC proxy) | 59 selected; +0.08448R at 10bp, -22.809bp mean notional, -0.02775R at 20bp; weekly CI crosses zero. Native branch engineering fixture only; no retuning failed sample. Gold broker parity untested. |
 | E004 | ATR-compression and anchor-band mean-reversion | PROPOSED / UNSPECIFIED | Anchor, compression and holding parameters not yet frozen; exclude from performance claims until exact falsifiable design. |
-| E005 | XAU London overnight-premium decay | PROPOSED / DATA BLOCKED | Separate economic mechanism, broker quote data/fees needed; review draft below before freeze, no signal allocation. |
+| E005 | XAU London overnight-premium decay | PARKED (owner 07:24 AEDT) | Not tested or rejected; no acquisition, opening data, redraft or tests unless owner reopens. Prior related studies overlap. |
 
 E001 reference specification: lagged SMA24 true range; shock H1 range >=2.5 ATR, close in outer 20% of range and current base volume >=2x prior 24h median. Fade next bar open, target 40% shock range from shock close, stop 1 ATR beyond shock extreme, exit after 12 H1 bars; non-overlap 12h. Gap stops worse open, same-bar stop first, no unrealistically favorable fills. Proxy base volume is not broker tick volume. Full raw data and private journals stay off public GitHub. No sealed data accessed.
 
 ## E005 draft - XAU London overnight-premium decay
 
-**PROPOSED, not frozen until independent peer review and lead acceptance.** Evidence source: [Blose, Gondhalekar & Kort, 2018](https://link.springer.com/article/10.1007/s12197-017-9403-0); original paper abstract reports overnight/day asymmetry in gold futures/spot/funds. [Batten et al., 2017](https://doi.org/10.1371/journal.pone.0174232) documents intraday precious-metal price/spread patterns. [LBMA market benchmark schedule](https://www.lbma.org.uk/prices-and-data/lbma-precious-metal-prices) provides London time anchors; actual auction prices not used. These sources do not establish this conditional XM CFD result.
+**PARKED by owner, 30 Dec 2026; historical draft retained for audit only. Do not test, redraft or acquire data for E005.** Evidence source: [Blose, Gondhalekar & Kort, 2018](https://link.springer.com/article/10.1007/s12197-017-9403-0); original paper abstract reports overnight/day asymmetry in gold futures/spot/funds. [Batten et al., 2017](https://doi.org/10.1371/journal.pone.0174232) documents intraday precious-metal price/spread patterns. [LBMA market benchmark schedule](https://www.lbma.org.uk/prices-and-data/lbma-precious-metal-prices) provides London time anchors; actual auction prices not used. These sources do not establish this conditional XM CFD result.
 
 - Hypothesis: prior afternoon-to-morning gold premium may partially decay during the next London daytime window. Compare conditional selection against same-time unconditional short shadow; do not confuse unconditional intraday drift with incremental signal.
 - 2021-23 authorized research only, Tue-Fri when previous day and current day ordinary London auction days, local Europe/London DST mapping; explicit broker clock verification. Last complete bid/ask at or before 15:00 previous day and 10:30 current day, at most 60s old. Midpoint m=(bid+ask)/2; x=log(m_am/m_prior_pm). Record every scheduled opportunity, not selected-only. x>0 is conditional synthetic short research label; x<=0 control/no exposure. Wait five minutes to separate observation and next entry; first quote at or after 10:35 local within 60s. Simulated bid entry and ask cover at first quote at/after 14:50; no auction result, no carry or take profit. Data gaps explicitly unavailable, not dropped or assumed fills.
