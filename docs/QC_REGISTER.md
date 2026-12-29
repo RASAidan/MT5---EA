@@ -73,3 +73,11 @@ Written draft excluded genuine unfavorable fills by an outcome-dependent >2 sigm
 Written draft used timestamp without receipt/provenance, unbounded next quote, sorting could conceal duplicates, unknown complete-case selection, missing exact frozen IDs, missing reference flagged verified. One aggregate causal evidence and cohort integrity root cause. Challenge sent, draft not integrated. Qwen subsequent code was presented unexecuted; no correction credited before independent verification.
 
 Current verified mistake counters: Dot 2; DeepSeek 2; Gemini 4; Google 3; internal coding 3; Qwen 3; Z.ai 0 recorded. Z.ai's independent S16 mutation result useful, no native runtime claim. Counters are not rankings and do not imply full audit coverage.
+
+### QC-018 - Qwen clock domain mistake #4
+ClockDomain(MT5_SERVER,0,True) initializes unsynchronized broker clock as UTC and get_receipt_timestamp substitutes local time.time() for actual MT5 timing. Contradicts stated warning. Only two implemented assertions, not three stated test cases. Require unknown mapping offset Optional=None, monotonic for elapsed, separate vendor/receipt domains and injected deterministic clocks. Draft unexecuted/not integrated; correction challenge sent.
+
+### QC-019 - Z.ai initial native threshold analysis mistake #1
+Initial report incorrectly ruled out threshold branch mismatch because rounded metric remained identical. Z.ai independently reproduced Python compensated sum=4.0 vs sequential native approximation=4.000000000000001; strict threshold can flip before rounding. Correction supplied, exact native run still unavailable. Z.ai also disclosed two self-corrected test-drafting slips; only final prior verdict counted here.
+
+Current counters Dot 2, DeepSeek 2, Gemini 4, Google 3, internal coding 3, Qwen 4, Z.ai 1. Keep distinct causes and independent evidence.
