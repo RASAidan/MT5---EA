@@ -79,15 +79,15 @@ class E003Fixtures(unittest.TestCase):
         # A noon opening gap is not part of the impulse.
         h[241].o=h[242].c; h[241].h=h[241].o+.15
         self.assertEqual(signal(h,d,n)[1],"weak_impulse")
-    def test_native_ledger_resets_before_entry(self):
+    def test_native_ledger_uses_history_before_position_r(self):
         source=(Path(__file__).resolve().parents[1]/"src/E003SessionImpulse.mq5").read_text()
-        after_guard=source.split('if(!CanExecute(InpEnableDemoForward) || SymbolOccupied())',1)[1]
-        before_order=after_guard.split('bool sent=(s.side>0)?trade.Buy',1)[0]
-        for reset in ('requested_stop=stop','actual_risk=0','risk_position_id=0','actual_risk_complete=true'):
-            self.assertIn(reset,before_order)
-        self.assertIn('actual_risk_complete && actual_risk>0',source)
-        self.assertIn('else actual_risk_complete=false;',source)
-        self.assertIn(';risk_missing',source)
+        self.assertIn('if(!ledger_healthy || !ledger_io_ok)',source)
+        self.assertIn('HistorySelectByPosition(id)',source)
+        self.assertIn('HistoryDealGetDouble(d,DEAL_SL,sl)',source)
+        self.assertIn('if(ContainsId(seen,d)) continue;',source)
+        self.assertIn('if(ContainsId(logged_deals,d)) continue;',source)
+        self.assertIn('complete?net/s.risk:0,complete',source)
+        self.assertIn('risk_missing',source)
     def test_round_down(self):
         self.assertEqual(lots(.0199,.01),.01)
         self.assertEqual(lots(.0099,.01),0)

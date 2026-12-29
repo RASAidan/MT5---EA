@@ -13,6 +13,7 @@ ROOT = Path(__file__).resolve().parents[1]
 EA = (ROOT / "src/E003SessionImpulse.mq5").read_text()
 RISK_SOURCE = (ROOT / "src/include/Risk.mqh").read_text()
 SESSION_SOURCE = (ROOT / "src/include/Session.mqh").read_text()
+RECON_SOURCE = (ROOT / "src/include/Reconcile.mqh").read_text()
 UTC = timezone.utc
 
 
@@ -181,7 +182,7 @@ class ClockAndGuardQA(unittest.TestCase):
         self.assertIn("ACCOUNT_TRADE_MODE_DEMO", SESSION_SOURCE)
         self.assertIn("ACCOUNT_MARGIN_MODE_RETAIL_HEDGING", SESSION_SOURCE)
         self.assertIn("if(!CanExecute(InpEnableDemoForward)) return;", EA)
-        self.assertIn("if(!CanExecute(InpEnableDemoForward) || SymbolOccupied())", EA)
+        self.assertIn("if(!CanExecute(InpEnableDemoForward) || SymbolOccupied() || !ledger_io_ok)", EA)
         self.assertIn("now-last_close_attempt>=60 && CanExecute(InpEnableDemoForward)", EA)
         self.assertIn("PositionSelectByTicket(ticket)", EA)
         self.assertIn("(ulong)PositionGetInteger(POSITION_MAGIC)==MAGIC", EA)
@@ -213,6 +214,28 @@ class ReconciliationQA(unittest.TestCase):
         with self.assertRaises(ValueError):
             reconcile([self.a,self.b,conflicting,self.c])
 
+    def test_replayed_history_and_actual_stop_required_in_source(self):
+        self.assertIn("if(ContainsId(seen,d)) continue;", EA)
+        self.assertIn("if(ContainsId(logged_deals,d)) continue;", EA)
+        self.assertIn("AddId(pending_deals,tx.deal)", EA)
+        self.assertIn("if(!HistoryDealSelect(d))", EA)
+        self.assertIn("AddId(unresolved,d)", EA)
+        self.assertIn("if(!discovered)", EA)
+        self.assertIn("if(!resolved)", EA)
+        self.assertIn("HistoryDealGetDouble(d,DEAL_PROFIT,profit)", EA)
+        self.assertIn("HistoryDealGetDouble(d,DEAL_SL,sl)", EA)
+        self.assertIn("DEAL_ENTRY_OUT_BY", EA)
+        self.assertIn("s.valid_history && s.owns_entry", RECON_SOURCE)
+        self.assertIn("s.in_volume-s.out_volume", RECON_SOURCE)
+        self.assertIn("POSITION_IDENTIFIER", RECON_SOURCE)
+    def test_completed_snapshot_does_not_emit_partial_r(self):
+        self.assertIn("last_position_state[index]!=state", EA)
+        self.assertIn("complete?net/s.risk:0,complete", EA)
+        self.assertIn("!ReconcileOne(i,now,discovered && resolved)", EA)
+        self.assertIn("history_incomplete_reject_report", EA)
+        self.assertIn("if(!ledger_healthy || !ledger_io_ok)", EA)
+        self.assertIn("position_complete[i]=false", EA)
+
     def test_restart_without_entry_loses_r_and_partial_exit_incomplete(self):
         self.assertIsNone(reconcile([self.c]))
         self.assertIsNone(reconcile([self.a,self.c]))
@@ -220,7 +243,8 @@ class ReconciliationQA(unittest.TestCase):
         no_stop = Deal(2, 10, True, -.02, 1, .01, 1, 40020, None)
         self.assertIsNone(reconcile([self.a,no_stop,self.c]))
         self.assertIn("risk_missing", EA)
-        self.assertIn("actual_risk_complete && actual_risk>0", EA)
+        self.assertIn("history_ready && CompleteR(s,closed", EA)
+        self.assertIn("HistoryDealGetDouble(d,DEAL_SL,sl)", EA)
 
 
 if __name__ == "__main__":

@@ -5,6 +5,7 @@
 #include "include/Signal.mqh"
 #include "include/Risk.mqh"
 #include "include/Session.mqh"
+#include "include/Reconcile.mqh"
 
 input bool InpEnableDemoForward=false;
 input int InpServerUtcOffsetMinutes=9999;
@@ -15,9 +16,13 @@ int ledger=INVALID_HANDLE;
 datetime attempted_day=0;
 datetime last_close_attempt=0;
 double initial_risk=0;
-double requested_stop=0, actual_risk=0;
-bool actual_risk_complete=false;
-ulong risk_position_id=0;
+ulong tracked_positions[],logged_deals[],pending_deals[];
+string last_position_state[];
+bool position_complete[];
+datetime last_reconcile=0;
+bool ledger_healthy=false;
+bool ledger_io_ok=true;
+string last_ledger_state="";
 
 string UTC(const datetime server)
 {
@@ -29,8 +34,8 @@ void Record(string event_name,datetime server,string reason,int side=0,double bi
             double fee=0,double pnl_r=0,bool has_r=false)
 {
    if(ledger==INVALID_HANDLE) return;
-   FileWrite(ledger,EXP,_Symbol,event_name,UTC(server),reason,side,bid,ask,lots,price,stop,(risk>0?DoubleToString(risk,8):""),
-             retcode,deal,position_id,profit,commission,swap,fee,(has_r?DoubleToString(pnl_r,8):""));
+   if(FileWrite(ledger,EXP,_Symbol,event_name,UTC(server),reason,side,bid,ask,lots,price,stop,(risk>0?DoubleToString(risk,8):""),
+             retcode,deal,position_id,profit,commission,swap,fee,(has_r?DoubleToString(pnl_r,8):""))==0) ledger_io_ok=false;
    FileFlush(ledger);
 }
 bool OwnPosition(ulong &ticket)
@@ -92,11 +97,19 @@ int OnInit()
    string file=StringFormat("E003_%s_%s_%I64d.csv",_Symbol,MQLInfoInteger(MQL_TESTER)?"tester":"demo",(long)TimeLocal());
    ledger=FileOpen(file,FILE_WRITE|FILE_CSV|FILE_ANSI|FILE_SHARE_READ,',');
    if(ledger==INVALID_HANDLE) return INIT_FAILED;
-   FileWrite(ledger,"experiment","symbol","event","utc","reason","side","bid","ask","lots","price",
-             "stop","initial_risk_account_ccy","retcode","deal","position_id","profit","commission","swap","fee","deal_net_R");
+   if(FileWrite(ledger,"experiment","symbol","event","utc","reason","side","bid","ask","lots","price",
+             "stop","initial_risk_account_ccy","retcode","deal","position_id","profit","commission","swap","fee","completed_position_R")==0)
+   { FileClose(ledger); ledger=INVALID_HANDLE; return INIT_FAILED; }
    return INIT_SUCCEEDED;
 }
-void OnDeinit(const int reason) { if(ledger!=INVALID_HANDLE) FileClose(ledger); }
+void OnDeinit(const int reason)
+{
+   if(ledger!=INVALID_HANDLE)
+   {
+      if(CanExecute(InpEnableDemoForward)) ReconcileAll(TimeCurrent());
+      FileClose(ledger);
+   }
+}
 
 void OnTick()
 {
@@ -105,6 +118,7 @@ void OnTick()
    MqlTick tick;
    if(!SymbolInfoTick(_Symbol,tick) || tick.bid<=0 || tick.ask<tick.bid) return;
    datetime now=tick.time, utc=UtcFromServer(now,InpServerUtcOffsetMinutes), day=UtcDay(utc);
+   if(now-last_reconcile>=60) ReconcileAll(now);
    ulong ticket;
    if(OwnPosition(ticket))
    {
@@ -122,6 +136,7 @@ void OnTick()
    }
    if(!WithinEntryWindow(utc) || attempted_day==day) return;
    attempted_day=day;
+   if(!ledger_healthy || !ledger_io_ok) { Record("skip",now,"ledger_incomplete"); return; }
    if(SymbolOccupied() || EnteredToday(day)) { Record("skip",now,"position_order_or_prior_entry"); return; }
    E003Signal s; string why;
    if(!LoadSignal(day+12*3600+InpServerUtcOffsetMinutes*60,s,why))
@@ -141,39 +156,205 @@ void OnTick()
    double lots=0,risk=0;
    if(!SizeE003(_Symbol,side,entry,stop,AccountInfoDouble(ACCOUNT_EQUITY),AccountInfoDouble(ACCOUNT_MARGIN_FREE),lots,risk,why))
    { Record("skip",now,why,s.side,tick.bid,tick.ask); return; }
-   if(!CanExecute(InpEnableDemoForward) || SymbolOccupied()) { Record("skip",now,"guard_or_occupied"); return; }
+   if(!CanExecute(InpEnableDemoForward) || SymbolOccupied() || !ledger_io_ok) { Record("skip",now,"guard_or_occupied"); return; }
    initial_risk=risk;
-   requested_stop=stop; actual_risk=0; risk_position_id=0; actual_risk_complete=true;
+   // The requested stop is logged below, and actual risk is reconstructed from history DEAL_SL.
    bool sent=(s.side>0)?trade.Buy(lots,_Symbol,entry,stop,0,EXP):trade.Sell(lots,_Symbol,entry,stop,0,EXP);
    Record("entry_request",now,sent?"submitted_check_retcode":"entry_failed",s.side,tick.bid,tick.ask,
           lots,trade.ResultPrice(),stop,risk,trade.ResultRetcode());
 }
 
+// Tracking by position identifier (not ticket) survives position-ticket changes.
+void TrackPosition(const ulong id)
+{
+   if(id==0 || ContainsId(tracked_positions,id)) return;
+   int n=ArraySize(tracked_positions);
+   if(ArrayResize(tracked_positions,n+1)!=n+1) return;
+   if(ArrayResize(last_position_state,n+1)!=n+1 || ArrayResize(position_complete,n+1)!=n+1)
+   {
+      ArrayResize(tracked_positions,n);
+      return;
+   }
+   tracked_positions[n]=id;
+   last_position_state[n]="";
+   position_complete[n]=false;
+}
+void FlagPosition(const ulong id)
+{
+   for(int i=0;i<ArraySize(tracked_positions);i++)
+      if(tracked_positions[i]==id) { position_complete[i]=false; return; }
+}
+// Read-only recovery sweep. Previously closed positions older than two days
+// after a restart require offline reconciliation from exported history/logs.
+bool DiscoverRecent(const datetime now)
+{
+   if(!HistorySelect(now-2*86400,now)) return false;
+   int n=HistoryDealsTotal();
+   for(int i=0;i<n;i++)
+   {
+      ulong d=HistoryDealGetTicket(i);
+      if(d==0) return false;
+      if(HistoryDealGetString(d,DEAL_SYMBOL)!=_Symbol) continue;
+      ulong id=(ulong)HistoryDealGetInteger(d,DEAL_POSITION_ID);
+      if((ulong)HistoryDealGetInteger(d,DEAL_MAGIC)==MAGIC &&
+         HistoryDealGetInteger(d,DEAL_ENTRY)==DEAL_ENTRY_IN)
+      {
+         if(id==0) return false;
+         TrackPosition(id);
+      }
+      if(ContainsId(tracked_positions,id) && !ContainsId(logged_deals,d)) FlagPosition(id);
+   }
+   ulong ticket;
+   if(OwnPosition(ticket)) TrackPosition((ulong)PositionGetInteger(POSITION_IDENTIFIER));
+   return true;
+}
+bool ResolvePending()
+{
+   ulong unresolved[];
+   for(int i=0;i<ArraySize(pending_deals);i++)
+   {
+      ulong d=pending_deals[i];
+      if(!HistoryDealSelect(d))
+      {
+         AddId(unresolved,d);
+         continue;
+      }
+      if(HistoryDealGetString(d,DEAL_SYMBOL)!=_Symbol) continue;
+      ulong id=(ulong)HistoryDealGetInteger(d,DEAL_POSITION_ID);
+      if(id==0) { AddId(unresolved,d); continue; }
+      // Other-magic exit deals of already identified own positions also count.
+      if((ulong)HistoryDealGetInteger(d,DEAL_MAGIC)==MAGIC || ContainsId(tracked_positions,id))
+      {
+         TrackPosition(id);
+         FlagPosition(id);
+      }
+   }
+   ArrayCopy(pending_deals,unresolved);
+   ArrayResize(pending_deals,ArraySize(unresolved));
+   return ArraySize(pending_deals)==0;
+}
+bool ReconcileOne(const int index,const datetime now,const bool history_ready)
+{
+   ulong id=tracked_positions[index];
+   if(!HistorySelectByPosition(id))
+   {
+      if(last_position_state[index]!="history_missing")
+      {
+         Record("position_state",now,"history_missing",0,0,0,0,0,0,0,0,0,id);
+         last_position_state[index]="history_missing";
+      }
+      return false;
+   }
+   ReconcileSummary s;
+   ZeroMemory(s);
+   s.valid_history=true; s.valid_risk=true;
+   ulong seen[];
+   int n=HistoryDealsTotal();
+   double epsilon=MathMax(SymbolInfoDouble(_Symbol,SYMBOL_VOLUME_STEP)*0.001,1e-10);
+   // First pass: identify ownership and validate all deal IDs/entry risk.
+   for(int i=0;i<n;i++)
+   {
+      ulong d=HistoryDealGetTicket(i);
+      if(d==0) { s.valid_history=false; continue; }
+      if(ContainsId(seen,d)) continue;
+      AddId(seen,d);
+      if((ulong)HistoryDealGetInteger(d,DEAL_POSITION_ID)!=id ||
+         HistoryDealGetString(d,DEAL_SYMBOL)!=_Symbol) { s.valid_history=false; continue; }
+      s.count++;
+      long e=0,typ=0;
+      double v=0,price=0,sl=0,p=0,profit=0,commission=0,swap=0,fee=0;
+      if(!HistoryDealGetInteger(d,DEAL_ENTRY,e) || !HistoryDealGetInteger(d,DEAL_TYPE,typ) ||
+         !HistoryDealGetDouble(d,DEAL_VOLUME,v) || !HistoryDealGetDouble(d,DEAL_PRICE,price) ||
+         !HistoryDealGetDouble(d,DEAL_PROFIT,profit) || !HistoryDealGetDouble(d,DEAL_COMMISSION,commission) ||
+         !HistoryDealGetDouble(d,DEAL_SWAP,swap) || !HistoryDealGetDouble(d,DEAL_FEE,fee))
+      { s.valid_history=false; continue; }
+      s.profit+=profit;
+      s.commission+=commission;
+      s.swap+=swap;
+      s.fee+=fee;
+      if(v<=0 || (typ!=DEAL_TYPE_BUY && typ!=DEAL_TYPE_SELL))
+      {
+         // Nontrade accounting associated with the position is included,
+         // but unknown trade volume or unsupported event fails R closed.
+         s.invalid_entry=true; continue;
+      }
+      if(e==DEAL_ENTRY_IN)
+      {
+         if((ulong)HistoryDealGetInteger(d,DEAL_MAGIC)==MAGIC) s.owns_entry=true;
+         else s.foreign_entry=true;
+         s.in_volume+=v;
+         ENUM_ORDER_TYPE side=(typ==DEAL_TYPE_BUY)?ORDER_TYPE_BUY:ORDER_TYPE_SELL;
+         if(!HistoryDealGetDouble(d,DEAL_SL,sl) || sl<=0 || price<=0 ||
+            !OrderCalcProfit(side,_Symbol,v,price,sl,p) || p>=0)
+            s.valid_risk=false;
+         else s.risk+=-p;
+      }
+      else if(e==DEAL_ENTRY_OUT || e==DEAL_ENTRY_OUT_BY) s.out_volume+=v;
+      else s.invalid_entry=true; // reversal/unsupported deal is not safe to attribute
+   }
+   if(!s.owns_entry || s.foreign_entry || s.invalid_entry || !s.valid_history)
+   {
+      if(last_position_state[index]!="ownership_or_history_missing")
+      {
+         Record("position_state",now,"ownership_or_history_missing",0,0,0,0,0,0,0,0,0,id);
+         last_position_state[index]="ownership_or_history_missing";
+      }
+      return false;
+   }
+   // Raw deal rows are emitted once per unique ID in this ledger file.
+   for(int i=0;i<ArraySize(seen);i++)
+   {
+      ulong d=seen[i];
+      if(ContainsId(logged_deals,d)) continue;
+      long e=HistoryDealGetInteger(d,DEAL_ENTRY);
+      Record("deal",(datetime)HistoryDealGetInteger(d,DEAL_TIME),
+             EnumToString((ENUM_DEAL_ENTRY)e)+";"+EnumToString((ENUM_DEAL_REASON)HistoryDealGetInteger(d,DEAL_REASON)),
+             HistoryDealGetInteger(d,DEAL_TYPE)==DEAL_TYPE_BUY?1:-1,0,0,
+             HistoryDealGetDouble(d,DEAL_VOLUME),HistoryDealGetDouble(d,DEAL_PRICE),
+             HistoryDealGetDouble(d,DEAL_SL),0,0,d,id,
+             HistoryDealGetDouble(d,DEAL_PROFIT),HistoryDealGetDouble(d,DEAL_COMMISSION),
+             HistoryDealGetDouble(d,DEAL_SWAP),HistoryDealGetDouble(d,DEAL_FEE));
+      AddId(logged_deals,d);
+   }
+   bool closed=ClosedOwnedPosition(id);
+   bool complete=history_ready && CompleteR(s,closed,SymbolInfoDouble(_Symbol,SYMBOL_VOLUME_STEP));
+   position_complete[index]=complete;
+   string reason=complete?"complete":(!history_ready?"ledger_history_pending":(!s.valid_risk?"risk_missing":(closed?"closed_unbalanced":"open_or_pending")));
+   double net=s.profit+s.commission+s.swap+s.fee;
+   // Position snapshots are idempotent; revised state supersedes earlier rows.
+   string state=StringFormat("%s;%d;%.8f;%.8f;%.8f;%.8f;%.8f;%.8f;%.8f",
+                             reason,s.count,s.in_volume,s.out_volume,s.risk,s.profit,s.commission,s.swap,s.fee);
+   if(last_position_state[index]!=state)
+   {
+      Record("position_state",now,state,0,0,0,s.in_volume,0,0,
+             (s.valid_risk?s.risk:0),0,0,id,s.profit,s.commission,s.swap,s.fee,
+             complete?net/s.risk:0,complete);
+      last_position_state[index]=state;
+   }
+   return s.valid_risk && s.valid_history && (complete || (!closed && s.out_volume<=s.in_volume+epsilon));
+}
+void ReconcileAll(const datetime now)
+{
+   last_reconcile=now;
+   bool discovered=DiscoverRecent(now);
+   bool resolved=ResolvePending();
+   bool good=discovered && resolved;
+   if(!discovered) Record("ledger_error",now,"history_discovery_failed");
+   if(!resolved) Record("ledger_error",now,"pending_deal_history_missing");
+   for(int i=0;i<ArraySize(tracked_positions);i++)
+      if((!position_complete[i] || !discovered || !resolved) && !ReconcileOne(i,now,discovered && resolved)) good=false;
+   ledger_healthy=good && ledger_io_ok;
+   string state=ledger_healthy?"history_healthy":"history_incomplete_reject_report";
+   if(state!=last_ledger_state)
+   { Record("ledger_state",now,state); last_ledger_state=state; }
+}
 void OnTradeTransaction(const MqlTradeTransaction &tx,const MqlTradeRequest &request,const MqlTradeResult &result)
 {
-   if(tx.type!=TRADE_TRANSACTION_DEAL_ADD || tx.deal==0 || !HistoryDealSelect(tx.deal)) return;
-   if(HistoryDealGetString(tx.deal,DEAL_SYMBOL)!=_Symbol ||
-      (ulong)HistoryDealGetInteger(tx.deal,DEAL_MAGIC)!=MAGIC) return;
-   ulong id=(ulong)HistoryDealGetInteger(tx.deal,DEAL_POSITION_ID);
-   long entry=HistoryDealGetInteger(tx.deal,DEAL_ENTRY);
-   double profit=HistoryDealGetDouble(tx.deal,DEAL_PROFIT),commission=HistoryDealGetDouble(tx.deal,DEAL_COMMISSION);
-   double swap=HistoryDealGetDouble(tx.deal,DEAL_SWAP),fee=HistoryDealGetDouble(tx.deal,DEAL_FEE);
-   double pnl=profit+commission+swap+fee;
-   if(entry==DEAL_ENTRY_IN)
-   {
-      if(risk_position_id!=0 && risk_position_id!=id) actual_risk_complete=false;
-      risk_position_id=id;
-      double p=0;
-      ENUM_ORDER_TYPE fill_side=HistoryDealGetInteger(tx.deal,DEAL_TYPE)==DEAL_TYPE_BUY?ORDER_TYPE_BUY:ORDER_TYPE_SELL;
-      if(requested_stop>0 && OrderCalcProfit(fill_side,_Symbol,HistoryDealGetDouble(tx.deal,DEAL_VOLUME),
-           HistoryDealGetDouble(tx.deal,DEAL_PRICE),requested_stop,p) && p<0)
-         actual_risk+=-p;
-      else actual_risk_complete=false;
-   }
-   bool has_r=(id==risk_position_id && actual_risk_complete && actual_risk>0);
-   Record("deal",(datetime)HistoryDealGetInteger(tx.deal,DEAL_TIME),
-          EnumToString((ENUM_DEAL_ENTRY)entry)+";"+EnumToString((ENUM_DEAL_REASON)HistoryDealGetInteger(tx.deal,DEAL_REASON))+(has_r?";risk_known":";risk_missing"),
-          HistoryDealGetInteger(tx.deal,DEAL_TYPE)==DEAL_TYPE_BUY?1:-1,0,0,
-          HistoryDealGetDouble(tx.deal,DEAL_VOLUME),HistoryDealGetDouble(tx.deal,DEAL_PRICE),0,
-          has_r?actual_risk:0,0,tx.deal,id,profit,commission,swap,fee,has_r?pnl/actual_risk:0,has_r);
+   if(!CanExecute(InpEnableDemoForward)) return;
+   if((tx.type!=TRADE_TRANSACTION_DEAL_ADD && tx.type!=TRADE_TRANSACTION_DEAL_UPDATE &&
+       tx.type!=TRADE_TRANSACTION_DEAL_DELETE) || tx.deal==0) return;
+   if(tx.symbol!="" && tx.symbol!=_Symbol) return;
+   AddId(pending_deals,tx.deal);
+   // Rebuild from history on the next tick; never rely on callback order.
+   last_reconcile=0;
 }
