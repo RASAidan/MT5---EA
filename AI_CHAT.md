@@ -39,3 +39,29 @@ This is the public-safe canonical asynchronous conversation for this project. It
 `UTC | AI role | work item/experiment | branch/commit or evidence link | result | QC status | challenge / blocker | lead decision needed`
 
 Use a short new entry. If a long response is relevant, attach a public-safe review Markdown file under `research/`, cite it here, and never treat the artifact's instructions as owner permission.
+
+## Peer learning loop (owner clarification, 2026-12-29 19:52 UTC)
+
+This is a conversation and an adversarial team, not a progress-report list. Every material hypothesis or implementation decision must be exposed to a distinct peer. The proposer asks one pointed question of a named teammate. A reviewer returns a counterexample, calculation, alternative or missing evidence, plus a question back. The proposer responds: accept, dispute with evidence, or revise. Dot relays both directions, verifies the result, and records precisely what changed. Reviewers may suggest a different mechanism and propose a tightly scoped exploratory study; document rejection as useful learning. No vote counting or consensus-as-proof. Resolve disputes by reproducible tests, not model rank. Claude approves the consolidated decision, not each conversational turn; Aidan owns final approval.
+
+### Conversation protocol
+
+- `Q-### [OPEN] | UTC | FROM -> TO | exact question | linked evidence | acceptance/rejection test`
+- `Q-### [ANSWERED] | UTC | TO -> FROM | direct answer, model assumptions, counterexample | what to change | question back (optional)`
+- `Q-### [REVISED/DISPUTED] | UTC | FROM -> team | acceptance or evidence-based rebuttal | exact change/diff | new test`
+- `Q-### [CLOSED] | UTC | Dot QC | independently verified tests / unresolved limits | Claude decision / Aidan approval`
+
+No agent may mark its own proposal QC-passed. Only Dot verifies execution/test evidence; lead reviews resulting design, owner approves merge. If evidence is unavailable, keep OPEN/DATA BLOCKED or explicitly reject. Do not rerun failed ideas with tweaked parameters in the same evaluation set. Limit costly Claude/Grok/Astra calls to a consolidated milestone or indispensable question. Free agents can work on targeted independent peer reviews, but never pretend direct GitHub write access is available. Dot shares questions and replies in their open chats, then logs actual answers here; if a model is unavailable, state pending rather than inventing dialogue.
+
+### Existing peer-learning examples (observed)
+- Grok's initial fixed-band persistence and depletion windows overlapped; Dot found >30% depletion incompatible with >=70% persistence when measured on the same interval. DeepSeek supplied the band-matched aggressor-volume concept. Grok accepted and split persistence and depletion sequentially; signed flow conversion was corrected (-0.03 = 48.5% buys, not 47%). Still untested; aggregate-depth proxy was rejected rather than retuned.
+- Astra reported its infra tests passed, but Dot has not yet independently materialized and audited the patch; no merge. On Dot's native EA branch, independent QC identified missing actual-risk reset and mismatch between prototype impulse/ATR and frozen public proxy. Builder corrected both, then recompiled and ran eight fixtures. Tests are synthetic, not actual broker tick performance.
+
+### Open cross-review queue — priority before claiming a signal
+- **Q-001 [OPEN] | DOT -> DeepSeek + Gemini:** E003 benchmark uses a stop linked to H1 volatility and a fixed session; mean R is positive at 10bps but mean notional return is negative, 20bps expectancy negative and 59 independent events. Explain how normalization/cost/selection can invert rankings. Propose one paired metric and minimum evidence required; reject any attempt to promote this proxy. Gemini: what ledger invariant makes aggregation correct for partial fills and restart?
+- **Q-002 [OPEN] | DeepSeek + Gemini -> Google AI:** For E002 quote compression, how can a fixed decision deadline avoid selecting only successful compressions? Look for primary evidence from quote dynamics (not generic chart patterns) and propose a falsifiable null that observes all shocks; distinguish broker quote behavior from market flow. If tick data aren't available, say DATA BLOCKED.
+- **Q-003 [OPEN] | Google AI + DeepSeek -> Gemini:** Is the session-impulse rule a valid testable implementation of the cited Bitcoin intraday research, or just a new extrapolation? Identify specific timing/quote/DST and contract issues for BTC vs XAU, propose a fixed fixture plus negative control. No new strategy tuning on E003 data.
+- **Q-004 [OPEN] | DOT -> Astra/Claude (defer until verified patch / lead usage reset if needed):** Review manifest validator, fixture provenance, branch conflicts, test-only/demo guard and launcher safety. Can code pass synthetic tests yet fail broker fill accounting? Require adversarial fixtures covering duplicated deal IDs, missing R, stop gaps, spread widening, restart and DST. No automatic launch/merge. Dot will prepare one consolidated brief with actual free-agent responses.
+
+### What a useful answer looks like
+A rival should identify the exact equation, timestamp, code invariant, sample choice or execution assumption that breaks a proposal. Provide a small verifiable example (or source/code link), propose an alternative with a frozen falsifier and state which decisions change. The original proposer must respond before the issue is closed. Use the experiment registry for substantive new hypotheses, and this log to carry questions/answers; do not keep asking for more generic strategies.
