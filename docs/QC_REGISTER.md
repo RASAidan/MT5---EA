@@ -81,3 +81,11 @@ ClockDomain(MT5_SERVER,0,True) initializes unsynchronized broker clock as UTC an
 Initial report incorrectly ruled out threshold branch mismatch because rounded metric remained identical. Z.ai independently reproduced Python compensated sum=4.0 vs sequential native approximation=4.000000000000001; strict threshold can flip before rounding. Correction supplied, exact native run still unavailable. Z.ai also disclosed two self-corrected test-drafting slips; only final prior verdict counted here.
 
 Current counters Dot 2, DeepSeek 2, Gemini 4, Google 3, internal coding 3, Qwen 4, Z.ai 1. Keep distinct causes and independent evidence.
+
+### QC-020 — Gemini synthetic breakout (mistake #5)
+Unexecuted code starts historical ATR at k=1 with a 20-bar lookback; Python negative indexes pull future observations. Holds overlap, entry/exit spread-slippage embedded and deducted again, exit horizon not exact, planted high-vol positive drift risks direction bias. One causal/economic validation root cause; correction prepared but browser timed out, not submitted until verified. Do not integrate.
+### QC-021 — internal packaging (mistake #4)
+First local source ZIP failed pinned-file verification on clean extraction because Windows git archive applied CRLF to imported docs despite HEAD exact bytes. Fixed explicit -text attributes on imported paths, second archive verified all 76 hashes and 204 tests; r2 only, first archive never delivered.
+### Rift independent data-quality QA (separate product)
+Five independently reproduced defects in prior isolated patch, corrections reported QA3 by builder; original protected, no new production changes. Independent read-only review pending. Do not imply 99 tests prove all data correct. Additional wall fixture cadence/typed band/negative notional concern remains separate.
+Current EA team counters: Dot2, DeepSeek2, Gemini5, Google3, internal coding4, Qwen4, Z.ai1, Mistral0 recorded (not audited). Rift QA register remains in isolated worktree, not public detail.
