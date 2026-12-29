@@ -5,13 +5,13 @@ Owner decision 30 Dec 2026 07:49 AEDT: every verified mistake is logged and coun
 | Reviewer / contributor | Verified count | Open corrections |
 |---|---:|---|
 | Dot | 2 | QC-001 reporting clarity, QC-008 verified submission fix |
-| DeepSeek | 1 | QC-002 (independent fix verified; peer response pending) |
-| Gemini | 3 | QC-003 DST, QC-009 ingress, QC-010 economic label |
-| Google research | 2 | QC-004 tester provenance, QC-007 source provenance |
+| DeepSeek | 2 | QC-002 selection, QC-012 matcher guard |
+| Gemini | 4 | QC-003 DST, QC-009 ingress, QC-010 label, QC-014 replay |
+| Google research | 3 | QC-004, QC-007, QC-013 provenance |
 | Claude | 0 | Paused; no new adjudicated item |
 | Astra | 0 | Transfer blocked; not a technical mistake |
 | Grok | 0 | Limited usage; no new adjudicated item |
-| Internal coding builder | 2 | QC-005 and QC-006 fixed in offline fixtures |
+| Internal coding builder | 3 | QC-005, QC-006, QC-011 fixed offline |
 | Internal independent QA reviewer | 0 | No newly adjudicated mistake |
 
 ## Individual audit: 07:50 AEDT
@@ -51,3 +51,12 @@ Q017 draft returns ACCEPT_L1S_C with OFI [12.4,-3.1], violates both positive. It
 
 ### QC-010 — Gemini Q021 economic-label mistake #3
 Draft: if entry_obs.verified_no_fill OR exit_obs.verified_no_fill, returns zero gross, regardless of filled entry, hiding an open/unresolved position. Nonzero fees and timestamps lack adequate validation. Unknown required family cannot be silently excluded using complete-case intersections. Q024 challenge sent. Independent 2abc3db9 fixture rejects missing exit and requires verified pre-entry no-fill/zero qty and fee; 13/13 Dot independent rerun. VERIFIED FIX in separate offline implementation, not peer draft. No new real execution.
+
+### QC-011 — internal economics builder / ambient decimal contex
+Independent repro exact decimal quantity & quote inputs at global precision 28 yielded net 9.8289132723624447480, at precision 12 9.8289132724, at 8 9.828913. Valid identical input changed result. Fix add7a116 explicit bounded context; 17/17 including four regressions, root rerun and remote verified. VERIFIED FIX for synthetic arithmetic, native unit quantization still required.
+### QC-012 — DeepSeek Q022 matcher guard omitted
+validate_match_key checks blacklist but is never called inside actual nearest() selection; future field renamed could also pass. Written negative counterexample valid, guard not integrated. Q025 asks causal allowlist+lineage check inside actual selector. OPEN peer correction; independent estimator future control does not prove generic matcher.
+### QC-013 — Google Q023 header provenance overclaim
+Proposed .tkc monthly headers as proof of exact 17 daily endpoints and no generated data; coarse directory existence/header cannot establish daily tick-level coverage/provenance. Q026 challenges, no proof claim from metadata alone. OPEN.
+### QC-014 — Gemini Q024 restart replay draft inconsistent admission
+FAIL incomplete/unscheduled returns admitted_new=1 though rejected; dict silently overwrites duplicate prior keys, lacks prior manifest, registered-arm and atomic commit validation. Q027 asks immutable pre/post hash and rejection no mutation. No code integrated. OPEN.
