@@ -16,6 +16,7 @@ datetime attempted_day=0;
 datetime last_close_attempt=0;
 double initial_risk=0;
 double requested_stop=0, actual_risk=0;
+bool actual_risk_complete=false;
 ulong risk_position_id=0;
 
 string UTC(const datetime server)
@@ -28,7 +29,7 @@ void Record(string event_name,datetime server,string reason,int side=0,double bi
             double fee=0,double pnl_r=0,bool has_r=false)
 {
    if(ledger==INVALID_HANDLE) return;
-   FileWrite(ledger,EXP,_Symbol,event_name,UTC(server),reason,side,bid,ask,lots,price,stop,risk,
+   FileWrite(ledger,EXP,_Symbol,event_name,UTC(server),reason,side,bid,ask,lots,price,stop,(risk>0?DoubleToString(risk,8):""),
              retcode,deal,position_id,profit,commission,swap,fee,(has_r?DoubleToString(pnl_r,8):""));
    FileFlush(ledger);
 }
@@ -92,7 +93,7 @@ int OnInit()
    ledger=FileOpen(file,FILE_WRITE|FILE_CSV|FILE_ANSI|FILE_SHARE_READ,',');
    if(ledger==INVALID_HANDLE) return INIT_FAILED;
    FileWrite(ledger,"experiment","symbol","event","utc","reason","side","bid","ask","lots","price",
-             "stop","initial_risk_account_ccy","retcode","deal","position_id","profit","commission","swap","fee","net_R");
+             "stop","initial_risk_account_ccy","retcode","deal","position_id","profit","commission","swap","fee","deal_net_R");
    return INIT_SUCCEEDED;
 }
 void OnDeinit(const int reason) { if(ledger!=INVALID_HANDLE) FileClose(ledger); }
@@ -142,7 +143,7 @@ void OnTick()
    { Record("skip",now,why,s.side,tick.bid,tick.ask); return; }
    if(!CanExecute(InpEnableDemoForward) || SymbolOccupied()) { Record("skip",now,"guard_or_occupied"); return; }
    initial_risk=risk;
-   risk_position_id=0;
+   requested_stop=stop; actual_risk=0; risk_position_id=0; actual_risk_complete=true;
    bool sent=(s.side>0)?trade.Buy(lots,_Symbol,entry,stop,0,EXP):trade.Sell(lots,_Symbol,entry,stop,0,EXP);
    Record("entry_request",now,sent?"submitted_check_retcode":"entry_failed",s.side,tick.bid,tick.ask,
           lots,trade.ResultPrice(),stop,risk,trade.ResultRetcode());
@@ -160,19 +161,19 @@ void OnTradeTransaction(const MqlTradeTransaction &tx,const MqlTradeRequest &req
    double pnl=profit+commission+swap+fee;
    if(entry==DEAL_ENTRY_IN)
    {
+      if(risk_position_id!=0 && risk_position_id!=id) actual_risk_complete=false;
       risk_position_id=id;
       double p=0;
       ENUM_ORDER_TYPE fill_side=HistoryDealGetInteger(tx.deal,DEAL_TYPE)==DEAL_TYPE_BUY?ORDER_TYPE_BUY:ORDER_TYPE_SELL;
       if(requested_stop>0 && OrderCalcProfit(fill_side,_Symbol,HistoryDealGetDouble(tx.deal,DEAL_VOLUME),
            HistoryDealGetDouble(tx.deal,DEAL_PRICE),requested_stop,p) && p<0)
          actual_risk+=-p;
+      else actual_risk_complete=false;
    }
-   bool has_r=(id==risk_position_id && actual_risk>0);
+   bool has_r=(id==risk_position_id && actual_risk_complete && actual_risk>0);
    Record("deal",(datetime)HistoryDealGetInteger(tx.deal,DEAL_TIME),
-          EnumToString((ENUM_DEAL_ENTRY)entry)+";"+EnumToString((ENUM_DEAL_REASON)HistoryDealGetInteger(tx.deal,DEAL_REASON)),
+          EnumToString((ENUM_DEAL_ENTRY)entry)+";"+EnumToString((ENUM_DEAL_REASON)HistoryDealGetInteger(tx.deal,DEAL_REASON))+(has_r?";risk_known":";risk_missing"),
           HistoryDealGetInteger(tx.deal,DEAL_TYPE)==DEAL_TYPE_BUY?1:-1,0,0,
           HistoryDealGetDouble(tx.deal,DEAL_VOLUME),HistoryDealGetDouble(tx.deal,DEAL_PRICE),0,
           has_r?actual_risk:0,0,tx.deal,id,profit,commission,swap,fee,has_r?pnl/actual_risk:0,has_r);
 }
-
-
