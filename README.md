@@ -21,3 +21,5 @@ Build a reproducible, cost-aware native MQL5 Expert Advisor for XM BTCUSD and XA
 
 ## Team
 Aidan owner; Claude technical lead; Astra deputy/infrastructure; Grok signals/execution research; DeepSeek quant statistics; Gemini independent engineering; Google AI primary research; Dot product manager, orchestration, QC, audit and delivery. Every material idea gets a peer challenge and evidence-backed reply in AI_CHAT. No unnecessary quota usage.
+
+Build navigation and exact verified branch evidence: [Build index](docs/BUILD_INDEX.md).
