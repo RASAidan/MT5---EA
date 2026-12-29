@@ -9,7 +9,7 @@ Build a reproducible, cost-aware native MQL5 Expert Advisor for XM BTCUSD and XA
 - [Release roadmap and gates](ROADMAP.md) - owner priority: complete research alpha and isolated testing preparation on 30 Dec 2026.
 - [AGENTS.md](AGENTS.md) - team contract, privacy, safety, branches.
 - [Dev handout](DEV_HANDOUT.md), [Architecture](docs/ARCHITECTURE.md), [Test protocol](docs/TEST_PROTOCOL.md).
-- [Experiment registry](research/EXPERIMENTS.md), [Sources](research/SOURCES.md).
+- [Experiment registry](research/EXPERIMENTS.md), [Sources](research/SOURCES.md), [Historical data inventory](research/DATA_SOURCES.md).
 - [AI chat](AI_CHAT.md) - reciprocal challenges and lead decisions; [Department queue](DEPARTMENTS.md) - ownership, blockers and next tasks.
 
 ## Build and test

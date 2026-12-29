@@ -18,3 +18,6 @@ Use one primary task per department. When one is blocked, pick an independent ac
 
 ## Accelerated roadmap (owner 06:58 AEDT Dec 30)
 [ROADMAP.md](ROADMAP.md) is canonical. Today: technical alpha and isolated smoke/data inventory before frozen screens. Dot audits existing branch; Astra transfers existing patch; Claude asked for existing historical 2021-23 data only; Grok targeted X data-source scan; DeepSeek/Gemini answer Q-001 and Google verifies sources. Actual acknowledgements and blocks recorded in AI_CHAT, not presumed.
+
+## 20:06 UTC actual checkpoint
+DeepSeek, Gemini, Google and Grok answered real assignments; Q-005 corrections recorded, Q-006 parity challenge pending. Dot independent data review completed, exact XM coverage blocked; native repair candidate 0de135c verified 24 fixtures, actual broker runtime and concurrency unresolved. Astra transfer blocked; Claude app minimized, lead brief queued. See AI_CHAT.
