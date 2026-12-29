@@ -15,7 +15,12 @@ HYPOTHESES = {
 
 
 def is_utc(value):
-    return value.tzinfo is not None and value.utcoffset() == timedelta(0)
+    if not isinstance(value,datetime) or value.tzinfo is None:
+        return False
+    try:
+        return value.utcoffset() == timedelta(0)
+    except (ValueError,TypeError,OverflowError):
+        return False
 
 
 def offset_valid(value):
@@ -24,30 +29,35 @@ def offset_valid(value):
 
 
 def wall_and_offset(instant, hypothesis):
-    if not is_utc(instant) or hypothesis not in HYPOTHESES:
+    if not is_utc(instant) or type(hypothesis) is not str or hypothesis not in HYPOTHESES:
         raise ValueError("UTC anchor and declared hypothetical clock required")
     zone, shift = HYPOTHESES[hypothesis]
-    local = instant.astimezone(zone)
-    wall = local.replace(tzinfo=None) + timedelta(hours=shift)
-    offset = int(local.utcoffset().total_seconds() // 60) + shift*60
+    try:
+        local = instant.astimezone(zone)
+        wall = local.replace(tzinfo=None) + timedelta(hours=shift)
+        offset = int(local.utcoffset().total_seconds() // 60) + shift*60
+    except (ValueError,TypeError,OverflowError,OSError) as exc:
+        raise ValueError("unrepresentable clock mapping") from exc
     return wall, offset
 
 
 def wall_seconds(wall):
-    if wall.tzinfo is not None:
-        raise ValueError("server display is naive wall time, not a UTC instant")
+    if not isinstance(wall,datetime) or wall.tzinfo is not None or wall.microsecond:
+        raise ValueError("server display requires naive integer-second datetime")
     return int((wall-EPOCH_WALL).total_seconds())
 
 
 def utc_from_server(server, offset_mins):
     """Mirrors public Session.mqh UtcFromServer arithmetic, with input guard."""
-    if not offset_valid(offset_mins):
-        raise ValueError("invalid or unknown offset")
+    if type(server) is not int or not offset_valid(offset_mins):
+        raise ValueError("invalid UTC/server seconds or unknown offset")
     return server-offset_mins*60
 
 
 def within_entry_window(utc_seconds):
     """Mirrors public Session.mqh WithinEntryWindow [14:00,15:00) UTC."""
+    if type(utc_seconds) is not int:
+        raise ValueError("UTC seconds must be integer, not boolean")
     return 14*3600 <= utc_seconds % 86400 < 15*3600
 
 
@@ -65,13 +75,19 @@ def verify_observation(obs):
     An actual broker requires independent UTC/server evidence; a zone label
     alone is not evidence. A synthetic hypothesis may add a consistency test.
     """
-    if (obs.trusted_utc is None or not is_utc(obs.trusted_utc)
-            or not offset_valid(obs.configured_offset_mins)):
+    if (not isinstance(obs,ClockObservation) or not is_utc(obs.trusted_utc)
+            or not isinstance(obs.server_wall,datetime) or obs.server_wall.tzinfo is not None
+            or not offset_valid(obs.configured_offset_mins)
+            or (obs.hypothetical_rule is not None and
+                (type(obs.hypothetical_rule) is not str or obs.hypothetical_rule not in HYPOTHESES))):
         raise ValueError("unknown clock mapping")
     if obs.trusted_utc.microsecond or obs.server_wall.microsecond:
         raise ValueError("fixture works at integer-second resolution")
     actual = utc_from_server(wall_seconds(obs.server_wall),obs.configured_offset_mins)
-    expected = int(obs.trusted_utc.timestamp())
+    try:
+        expected = int(obs.trusted_utc.timestamp())
+    except (ValueError,TypeError,OverflowError,OSError) as exc:
+        raise ValueError("unrepresentable UTC anchor") from exc
     if actual != expected:
         raise ValueError("configured offset contradicts UTC anchor")
     if obs.hypothetical_rule is not None:
@@ -109,6 +125,10 @@ class DecisionGate:
         return "eligible_first_verified_tick"
 
 
-def observation(instant, rule, configured_offset=None):
+_OFFSET_OMITTED=object()
+
+
+def observation(instant, rule, configured_offset=_OFFSET_OMITTED):
     wall,offset=wall_and_offset(instant,rule)
-    return ClockObservation(wall,instant,offset if configured_offset is None else configured_offset,rule)
+    # An explicitly unknown offset is not replaced by a synthetic assumption.
+    return ClockObservation(wall,instant,offset if configured_offset is _OFFSET_OMITTED else configured_offset,rule)

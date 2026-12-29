@@ -4,7 +4,7 @@ Run from this separate research checkout:
 
     python -m unittest discover -s tests -v
 
-Python standard library zoneinfo; this Windows environment supplied tzdata 2025.3. Fourteen synthetic tests passed. No market data, broker connection, MetaTrader launch, orders, sealed rows or strategy changes. E005 stays parked. E003 remains rejected/inconclusive.
+Python standard library zoneinfo; this Windows environment supplied tzdata 2025.3. Twenty synthetic tests passed (14 inherited, 6 QC-006 malformed-input regressions). No market data, broker connection, MetaTrader launch, orders, sealed rows or strategy changes. E005 stays parked. E003 remains rejected/inconclusive.
 
 ## Exact source relationship
 
@@ -34,3 +34,7 @@ At the 2023-11-05 US fallback, 05:30 UTC and 06:30 UTC both display 08:30 under 
 - No tick in the entire decision hour means no retroactive entry after 15:00; first verified tick within the next UTC decision hour may qualify. Server midnight does not define UTC day. Synthetic gate holds an in-memory UTC-day set; native restart persistence is not demonstrated.
 - Missing UTC anchor, missing/invalid configured offset, disagreement between configured offset and anchored UTC, contradictory hypothetical rule, or backwards UTC are rejected. The anchor is explicitly trusted fixture evidence, not inferred from server wall time or clock names.
 - To establish actual broker clock policy, independent receipt/server UTC mapping, boundary and transition-day observation, symbol session schedule, bar timestamps and gap validation are required. Unknown or contradictory intervals stay excluded. For a fixed-offset tester, segment only at verified offset changes, discard transition-day evidence and never silently apply a timezone label or use market-data lookahead. Broker D1 candles may have different day boundaries from UTC bars. No claim about XM's actual offset, holiday sessions or execution fills follows from these tests.
+
+## QC-006 malformed input boundary
+
+DecisionGate.observe now returns explicit clock_unknown_or_contradictory for malformed observation object, missing/non-datetime UTC or server wall, aware/fractional server display, invalid or unhashable hypothetical rule, booleans, nonintegral/unknown/out-of-range offset, or contradictory mapping. It leaves UTC cursor and attempted-day set unchanged. A subsequent valid observation still qualifies normally. Pure arithmetic/verification helpers intentionally raise a normalized ValueError for invalid arguments; the public decision gate converts it to UNKNOWN instead of uncaught AttributeError or TypeError. The synthetic observation helper distinguishes an omitted offset (derive the declared artificial rule) from explicit None (unknown, never default). No broker clock or native EA behavior is validated by this fix.
