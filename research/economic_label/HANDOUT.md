@@ -20,3 +20,11 @@ Quantity 2, entry bid 99 / ask 101, first exit bid 105 / ask 107, entry fee 0.30
 ## Independent ingress cross-review
 
 Committed ingress 58c9aee code lines 206–221/250–252 independently checked without modification: negative second OFI yields SKIP; shift second bin to wrong 5-minute window yields UNKNOWN; incorrect duration yields UNKNOWN. A separately reported draft's negative-OFI ACCEPT or missing exact window checks would fail these regressions; do not equate that draft with the checked committed code. No code or branch changes to ingress.
+
+
+## Deterministic economic arithmetic regression (independent QC)
+The committed synthetic label now runs inside a fresh 128-digit Decimal context with ROUND_HALF_EVEN and traps for Inexact/Rounded and invalid arithmetic. Inputs retain exact contract units (base quantity, USD/base prices, USD fees and P&L), at most 20 significant digits, adjusted exponent -10..10 for nonzero values, raw exponent -29..10 including zero. Valid zero is canonicalized; excessive digits/exponents fail closed. No hidden cent rounding or tolerance is applied. Native comparison must specify a separately versioned canonical serialization rule, not rely on caller-dependent formatting. Tests exercise changed ambient precision/rounding/traps and prove identical results plus unchanged caller state.
+
+Known integration gaps remain deliberately separate: the frozen schedule digest is not a complete cost-policy manifest, and coverage evidence lacks externally expected first/last quote sequence/count/hash. A future adapter requires independent schedule/cost/coverage manifest binding and feature-row digest + actual publication/decision receipt UTC; merely matching the opportunity ID cannot turn UNKNOWN or late feature into ENTER. Partial-fill/residual exit receipts remain outside this fixture, never represent native execution. No implementation of these broader integration changes is claimed.
+
+Proposed regressions (not implemented): reject unchanged digest with altered qty or fee policy; reject sequence shift 1,2 to 500,501 when expected anchor is 1,2; reject economics ENTER when matching ingress feature is UNKNOWN or published after cutoff; reject residual positive quantity or missing exit receipt as completed round trip.

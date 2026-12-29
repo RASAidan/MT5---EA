@@ -7,7 +7,8 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 from datetime import datetime, timedelta, timezone
-from decimal import Decimal, InvalidOperation
+from decimal import (Context, Decimal, DecimalException, DivisionByZero, Inexact,
+                     InvalidOperation, Overflow, Rounded, ROUND_HALF_EVEN, localcontext)
 import hashlib
 import json
 
@@ -23,6 +24,20 @@ EXIT_WAIT = timedelta(seconds=5)
 HOLD = timedelta(minutes=30)
 QUOTE_MAX_AGE = timedelta(seconds=2)
 D = Decimal
+# Synthetic contract: exact base quantities, USD/base prices, USD fees and P&L.
+# Each accepted input has <=20 significant digits and a bounded exponent;
+# 128 digits cover intermediate products, sums and .25 stress increments.
+# Never permit ambient context or accidental rounding to affect results.
+ARITH_METRIC_PRECISION = 128
+ARITH_METRIC_ROUNDING = ROUND_HALF_EVEN
+MIN_INPUT_EXPONENT = -29
+MAX_INPUT_EXPONENT = 10
+
+
+def _arithmetic_context():
+    return Context(prec=ARITH_METRIC_PRECISION, rounding=ARITH_METRIC_ROUNDING,
+                   Emin=-999, Emax=999, capitals=1, clamp=0, flags=[],
+                   traps=[InvalidOperation, DivisionByZero, Overflow, Inexact, Rounded])
 
 
 def utc(t):
@@ -41,9 +56,10 @@ def number(value, *, positive=False):
     except (InvalidOperation, TypeError, ValueError) as exc:
         raise ValueError("invalid exact decimal") from exc
     if (not n.is_finite() or len(n.as_tuple().digits) > 20 or
+            not MIN_INPUT_EXPONENT <= n.as_tuple().exponent <= MAX_INPUT_EXPONENT or
             (n and not -10 <= n.adjusted() <= 10) or n < 0 or (positive and n == 0)):
         raise ValueError("decimal out of fixture range")
-    return n
+    return D(0) if n == 0 else n
 
 
 def opportunity_id(start):
@@ -265,6 +281,20 @@ def _no_fill_valid(proof, op, arm, entry):
 
 def label(schedule, *, expected_schedule_digest, decisions, quotes_by_oid, coverage, cost,
           no_fills=()):
+    """Isolate exact synthetic economics from mutable caller Decimal context."""
+    with localcontext(_arithmetic_context()):
+        try:
+            return _label(schedule, expected_schedule_digest=expected_schedule_digest,
+                          decisions=decisions, quotes_by_oid=quotes_by_oid,
+                          coverage=coverage, cost=cost, no_fills=no_fills)
+        except DecimalException:
+            # Unexpected precision/rounding/overflow is an invalid primary result, not zero.
+            return Result("PRIMARY_BLOCKED", (), None, None,
+                          "synthetic arithmetic exactness bound exceeded")
+
+
+def _label(schedule, *, expected_schedule_digest, decisions, quotes_by_oid, coverage, cost,
+           no_fills=()):
     """Return all arm/opportunity rows and totals only if entire common cohort known.
 
     No arm decides market direction here. No orders, actual execution, or edge
