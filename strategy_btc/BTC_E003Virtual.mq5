@@ -136,7 +136,7 @@ bool LotValid()
       !SymbolInfoDouble(_Symbol,SYMBOL_VOLUME_STEP,s)||!MathIsValidNumber(a)||!MathIsValidNumber(b)||
       !MathIsValidNumber(s)||a<=0||b<a||s<=0||InpVirtualLots<a||InpVirtualLots>b) return false;
    double n=InpVirtualLots/s;
-   return MathAbs(n-MathRound(n))<1e-8;
+   return MathIsValidNumber(n) && n<=9007199254740991.0 && MathAbs(n-MathRound(n))<1e-8;
 }
 bool PushBar(MqlRates &out[],const MqlRates &bar,const int keep)
 {
@@ -217,10 +217,19 @@ void Decide(const long utc,const MqlTick &tick)
    {Unknown("prospective_entry_boundary_gap",utc,tick);return;}
    if(day_bad||ArraySize(h1_history)!=243||ArraySize(d1_history)!=21)
    {Unknown("incomplete_prospective_H1_D1_warmup",utc,tick);return;}
+   // Guard extreme finite inputs before the frozen log-return calculation.
+   double slow_ratio=h1_history[240].close/h1_history[0].close;
+   if(!MathIsValidNumber(slow_ratio)||slow_ratio<=0)
+   {Unknown("nonfinite_or_zero_slow_ratio",utc,tick);return;}
    datetime noon=(datetime)(day+12*3600+(long)InpServerUtcOffsetMinutes*60);
    E003Signal signal;ZeroMemory(signal);
    string why="";
    bool match=EvaluateE003(h1_history,d1_history,noon,signal,why);
+   if(!MathIsValidNumber(signal.impulse)||!MathIsValidNumber(signal.slow)||
+      !MathIsValidNumber(signal.daily_atr)||!MathIsValidNumber(signal.hourly_atr)||
+      ((match||why=="weak_impulse"||why=="trend_mismatch")&&(signal.daily_atr<=0||signal.hourly_atr<=0))||
+      (match&&signal.side!=1&&signal.side!=-1))
+   {Unknown("invalid_frozen_signal_output",utc,tick);return;}
    impulse=signal.impulse;slow=signal.slow;daily_atr=signal.daily_atr;hourly_atr=signal.hourly_atr;
    if(!match)
    {
@@ -234,11 +243,21 @@ void Decide(const long utc,const MqlTick &tick)
    if(!LotValid()){Unknown("qualifies_but_virtual_lot_invalid",utc,tick);return;}
    entry_price=side>0?tick.ask:tick.bid;
    double raw_stop=entry_price-side*hourly_atr;
-   stop_price=NormalizeDouble((side>0?MathFloor(raw_stop/tick_size):MathCeil(raw_stop/tick_size))*tick_size,digits);
+   if(!MathIsValidNumber(raw_stop)||raw_stop<=0)
+   {Unknown("nonfinite_or_nonpositive_virtual_stop",utc,tick);return;}
+   double stop_ticks=raw_stop/tick_size;
+   // Limit integer tick conversion to exact binary64 integer range.
+   if(!MathIsValidNumber(stop_ticks)||stop_ticks<=0||stop_ticks>9007199254740991.0)
+   {Unknown("unrepresentable_virtual_stop_ticks",utc,tick);return;}
+   double rounded_stop=(side>0?MathFloor(stop_ticks):MathCeil(stop_ticks))*tick_size;
+   if(!MathIsValidNumber(rounded_stop)||rounded_stop<=0)
+   {Unknown("nonfinite_rounded_virtual_stop",utc,tick);return;}
+   stop_price=NormalizeDouble(rounded_stop,digits);
    long stops_level=0; double point=0;
    if(!SymbolInfoInteger(_Symbol,SYMBOL_TRADE_STOPS_LEVEL,stops_level)||stops_level<0||
       !SymbolInfoDouble(_Symbol,SYMBOL_POINT,point)||!MathIsValidNumber(point)||point<=0||
-      stop_price<=0||(side>0?tick.bid-stop_price:stop_price-tick.ask)<stops_level*point||
+      !MathIsValidNumber(stop_price)||stop_price<=0||!MathIsValidNumber(stops_level*point)||
+      (side>0?tick.bid-stop_price:stop_price-tick.ask)<stops_level*point||
       (side>0?stop_price>=tick.bid:stop_price<=tick.ask))
    {Unknown("invalid_virtual_stop",utc,tick);return;}
    virtual_open=Log("virtual_entry","VIRTUAL_ONLY","frozen_E003_qualifies",utc,tick.time_msc,tick.bid,tick.ask);
@@ -247,7 +266,9 @@ void FinishVirtual(const long utc,const MqlTick &tick,const string reason)
 {
    virtual_open=false;outcome_done=true;
    double px=side>0?tick.bid:tick.ask;
-   double gross=10000.0*side*(px-entry_price)/entry_price;
+   double relative=(px-entry_price)/entry_price;
+   if(!MathIsValidNumber(relative)) {Log("scheduled_outcome","UNKNOWN","nonfinite_virtual_return",utc,tick.time_msc);return;}
+   double gross=10000.0*side*relative;
    double net=gross-InpExtraRoundTripCostBps;
    if(!MathIsValidNumber(gross)||(InpUseHypotheticalCost&&!MathIsValidNumber(net)))
    {Log("scheduled_outcome","UNKNOWN","nonfinite_virtual_return",utc,tick.time_msc);return;}

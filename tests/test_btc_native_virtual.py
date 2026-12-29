@@ -1,7 +1,7 @@
 from decimal import Decimal as D
 from pathlib import Path
 import unittest
-from research.btc_native_virtual.reference import Aggregate,guard,eligible,virtual_exit,ENTRY,EXIT,BOUNDARY
+from research.btc_native_virtual.reference import Aggregate,guard,eligible,virtual_exit,ENTRY,EXIT,BOUNDARY,finite_slow_ratio,finite_signal_fields,virtual_stop_price
 
 ROOT=Path(__file__).resolve().parents[1]
 
@@ -62,10 +62,28 @@ class BTCVirtualTests(unittest.TestCase):
         self.assertEqual(virtual_exit(1,D("100"),D("101"),D("101.1"),EXIT+BOUNDARY+1,D("98"))[0],"UNKNOWN")
         self.assertEqual(virtual_exit(1,D("100"),D("99"),D("99.1"),ENTRY+1000,D("99.5"),gap=True)[0],"UNKNOWN")
 
+    def test_extreme_finite_inputs_fail_closed_before_signal_or_stop(self):
+        # Individually finite positive fields can overflow/underflow a quotient or sum.
+        self.assertFalse(finite_slow_ratio(1e-308,1e308))
+        self.assertFalse(finite_slow_ratio(1e308,1e-308))
+        self.assertTrue(finite_slow_ratio(100.,110.))
+        self.assertFalse(finite_signal_fields(1.,float("inf"),2.,3.))
+        self.assertFalse(finite_signal_fields(float("nan"),1.,2.,3.))
+        self.assertFalse(finite_signal_fields(1.,1.,0.,3.))
+        self.assertTrue(finite_signal_fields(1.,1.,2.,3.))
+        self.assertIsNone(virtual_stop_price(1e308,1e308,1e-308,-1))
+        self.assertIsNone(virtual_stop_price(1e308,1.,1e-308,1))
+        self.assertIsNone(virtual_stop_price(100.,100.,.01,1))
+        self.assertAlmostEqual(virtual_stop_price(100.,1.004,.01,1),98.99)
+        self.assertAlmostEqual(virtual_stop_price(100.,1.004,.01,-1),101.01)
+
     def test_native_exact_pure_signal_and_no_order_history_network(self):
         s=(ROOT/"strategy_btc/BTC_E003Virtual.mq5").read_text()
         self.assertIn('#include "../src/include/Signal.mqh"',s)
         self.assertIn("EvaluateE003(h1_history,d1_history,noon,signal,why)",s)
+        self.assertIn("invalid_frozen_signal_output",s)
+        self.assertIn("unrepresentable_virtual_stop_ticks",s)
+        self.assertIn("nonfinite_or_zero_slow_ratio",s)
         self.assertIn("ArraySize(h1_history)!=243||ArraySize(d1_history)!=21",s)
         self.assertIn("Feed(am,m15,900,4",s)
         self.assertIn("Feed(ad,d1_history,86400,21",s)

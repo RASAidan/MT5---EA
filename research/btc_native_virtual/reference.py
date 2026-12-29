@@ -1,6 +1,7 @@
 """Pure offline reference for BTC E003 observed-bar and virtual-outcome gates."""
 from dataclasses import dataclass
 from decimal import Decimal
+import math
 
 BOUNDARY=10000
 GAP=30000
@@ -61,3 +62,26 @@ def virtual_exit(side,entry,bid,ask,event_ms,stop,*,gap=False,cost=None):
     px=bid if side>0 else ask
     gross=Decimal(10000)*side*(px-entry)/entry
     return reason,gross,None if cost is None else gross-cost
+
+def finite_slow_ratio(previous,current):
+    if not all(math.isfinite(x) and x>0 for x in (previous,current)):
+        return False
+    ratio=current/previous
+    return math.isfinite(ratio) and ratio>0
+
+
+def finite_signal_fields(impulse,slow,daily_atr,hourly_atr):
+    return all(math.isfinite(x) for x in (impulse,slow,daily_atr,hourly_atr)) and daily_atr>0 and hourly_atr>0
+
+
+def virtual_stop_price(entry,atr,tick,side):
+    if (not all(math.isfinite(x) and x>0 for x in (entry,atr,tick)) or side not in (-1,1)):
+        return None
+    raw=entry-side*atr
+    if not math.isfinite(raw) or raw<=0:
+        return None
+    ticks=raw/tick
+    if not math.isfinite(ticks) or not 0<ticks<=2**53-1:
+        return None
+    stop=(math.floor(ticks) if side>0 else math.ceil(ticks))*tick
+    return stop if math.isfinite(stop) and stop>0 else None

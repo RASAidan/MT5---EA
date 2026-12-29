@@ -6,7 +6,7 @@
 
     python -m unittest discover -s tests -p test_btc_native_virtual.py -v
 
-8/8 targeted pure/reference/static tests passed in 0.003s. Standalone MetaEditor compile outside active profile: **0 errors, 0 warnings**, 2843 ms. Source strategy_btc/BTC_E003Virtual.mq5 SHA256 BB349E7B516F57145EF0E2CA174ABD6A62A69693452CFD58D0AEB27F55826928; EX5 adjacent SHA256 D5CDA793B0AB9743C088ED0FDDC771619308F1A7F6076D343F8B71E6648B11B2. Binary/log ignored, not committed. The frozen base integration 204-test runner is unchanged; new branch acceptance is the targeted command. Native runtime parity is not verified.
+9/9 targeted pure/reference/static tests passed in 0.008s (one extreme-finite regression added). Standalone MetaEditor compile outside active profile: **0 errors, 0 warnings**, 2501 ms. Source strategy_btc/BTC_E003Virtual.mq5 SHA256 6F68A923B5132B9601FA32DDD07AE375416BD119C309E6BE28848ADB436A3042; EX5 adjacent SHA256 279B1F24DFAA2197E7ADF406B4F17A87D4347AADD6BCF006B755158B036AA977. Binary/log ignored, not committed. The frozen base integration 204-test runner is unchanged; new branch acceptance is the targeted command. Native runtime parity is not verified.
 
 ## Actual candidate and hard warmup
 
@@ -25,3 +25,7 @@ Prospective demo only existing verified connected DEMO, exact already-selected B
 ## Evidence and limitations
 
 Local terminal MQL5 Files/RAS_BTC_VIRTUAL/btc_<time>_<tickcount>.csv (not FILE_COMMON), append-only intended, build/run/session key, raw vendor tick ms, assumed UTC, local demo UTC receipt bracket and monotonic before/after, observed bar counts, exact signal fields, reason/status, virtual entry/stop/exit and cost basis. No account ID or actual finances. Demo day-claim file prevents repeated same-symbol/day decision on a single terminal across restart; not an atomic cross-terminal mutex, one externally verified observer only. Restart loses all in-memory observed bars and warmup; no recovered history. Missing calendar slots or detach UNKNOWN where guard permits; if guard/IO fails or a late quality conflict follows a completed row, external master schedule reconciliation must mark affected outcome UNKNOWN, preserve raw rows, not infer zero. No broker runtime, actual timezone, complete quote delivery, fees, margin, tick/contract specs, P&L, real order safety or profitability validated. E003 remains rejected/inconclusive and no E007 activation.
+
+## P2 numeric fail-closed review
+
+Native wrapper rejects a zero/nonfinite slow ratio before invoking frozen pure Signal.mqh and checks all four frozen output fields (impulse, slow, D1/H1 ATR) for finiteness before accepting even verified no-signal; ATR must be positive on qualified or mechanically no-signal paths. Reject nonpositive/nonfinite raw/rounded stop, tick conversion outside exact integer range, nonfinite lot-step ratio or virtual return. Gross ratio is computed before multiplying by 10000 to avoid unnecessary intermediate overflow. Extreme synthetic finite inputs that overflow/underflow quotient or stop arithmetic return UNKNOWN; ordinary outward stop rounding unchanged. Frozen pure evaluator source not modified. Offline/reference/static QA only, no native execution.
