@@ -108,6 +108,8 @@ def reconcile(deals):
              for d in entries if d.stop is not None]
     if len(risks) != len(entries) or not risks or min(risks) <= 0:
         return None
+    if not entries or not exits or any(d.stop != entries[0].stop for d in entries+exits):
+        return None
     if not math.isclose(sum(d.volume for d in entries), sum(d.volume for d in exits)):
         return None
     return sum(d.net_pnl for d in found.values())/sum(risks)
@@ -200,7 +202,7 @@ class ReconciliationQA(unittest.TestCase):
         # One synthetic BTC buy, two fills; entry commissions explicitly included.
         self.a = Deal(1, 10, True, -.02, 1, .01, 1, 40000, 39500)
         self.b = Deal(2, 10, True, -.02, 1, .01, 1, 40020, 39500)
-        self.c = Deal(3, 10, False, 14.90, 1, .02, -1, 40755, None)
+        self.c = Deal(3, 10, False, 14.90, 1, .02, -1, 40755, 39500)
 
     def test_partial_fill_actual_risk_not_requested_risk(self):
         # 5 + 5.2 actual risk; 14.86 net dollars; aggregate by position.
@@ -224,7 +226,12 @@ class ReconciliationQA(unittest.TestCase):
         self.assertIn("if(!resolved)", EA)
         self.assertIn("HistoryDealGetDouble(d,DEAL_PROFIT,profit)", EA)
         self.assertIn("HistoryDealGetDouble(d,DEAL_SL,sl)", EA)
-        self.assertIn("DEAL_ENTRY_OUT_BY", EA)
+        self.assertNotIn("e==DEAL_ENTRY_OUT_BY", EA)
+        self.assertIn("OpenPositionStopMatches", EA)
+        self.assertIn("POSITION_SL,actual_stop", RECON_SOURCE)
+        self.assertIn("s.exit_stop_missing", EA)
+        self.assertIn("GetTickCount64()", EA)
+        self.assertIn("FileIsExist(file)", EA)
         self.assertIn("s.valid_history && s.owns_entry", RECON_SOURCE)
         self.assertIn("s.in_volume-s.out_volume", RECON_SOURCE)
         self.assertIn("POSITION_IDENTIFIER", RECON_SOURCE)
@@ -235,6 +242,16 @@ class ReconciliationQA(unittest.TestCase):
         self.assertIn("history_incomplete_reject_report", EA)
         self.assertIn("if(!ledger_healthy || !ledger_io_ok)", EA)
         self.assertIn("position_complete[i]=false", EA)
+
+    def test_partial_exits_and_unverified_stop(self):
+        one = Deal(3, 10, False, 7.45, 1, .01, -1, 40755, 39500)
+        two = Deal(4, 10, False, 7.45, 1, .01, -1, 40755, 39500)
+        self.assertIsNone(reconcile([self.a,self.b,one]))
+        self.assertAlmostEqual(reconcile([self.a,self.b,one,two]), 14.86/10.2)
+        missing = Deal(4, 10, False, 7.45, 1, .01, -1, 40755, None)
+        changed = Deal(4, 10, False, 7.45, 1, .01, -1, 40755, 39400)
+        self.assertIsNone(reconcile([self.a,self.b,one,missing]))
+        self.assertIsNone(reconcile([self.a,self.b,one,changed]))
 
     def test_restart_without_entry_loses_r_and_partial_exit_incomplete(self):
         self.assertIsNone(reconcile([self.c]))

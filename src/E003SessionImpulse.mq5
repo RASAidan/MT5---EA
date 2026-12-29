@@ -34,9 +34,11 @@ void Record(string event_name,datetime server,string reason,int side=0,double bi
             double fee=0,double pnl_r=0,bool has_r=false)
 {
    if(ledger==INVALID_HANDLE) return;
+   ResetLastError();
    if(FileWrite(ledger,EXP,_Symbol,event_name,UTC(server),reason,side,bid,ask,lots,price,stop,(risk>0?DoubleToString(risk,8):""),
-             retcode,deal,position_id,profit,commission,swap,fee,(has_r?DoubleToString(pnl_r,8):""))==0) ledger_io_ok=false;
-   FileFlush(ledger);
+             retcode,deal,position_id,profit,commission,swap,fee,(has_r?DoubleToString(pnl_r,8):""))==0) { ledger_io_ok=false; Print("E003 ledger write failed: ",GetLastError()); }
+   ResetLastError(); FileFlush(ledger);
+   if(GetLastError()!=0) { ledger_io_ok=false; Print("E003 ledger flush failed: ",GetLastError()); }
 }
 bool OwnPosition(ulong &ticket)
 {
@@ -94,7 +96,10 @@ int OnInit()
       attempted_day=UtcDay(UtcFromServer(TimeCurrent(),InpServerUtcOffsetMinutes));
    trade.SetExpertMagicNumber(MAGIC); trade.SetAsyncMode(false);
    if(!trade.SetTypeFillingBySymbol(_Symbol)) return INIT_FAILED;
-   string file=StringFormat("E003_%s_%s_%I64d.csv",_Symbol,MQLInfoInteger(MQL_TESTER)?"tester":"demo",(long)TimeLocal());
+   string stem=StringFormat("E003_%s_%s_%I64d_%I64u",_Symbol,MQLInfoInteger(MQL_TESTER)?"tester":"demo",(long)TimeLocal(),GetTickCount64());
+   string file=stem+".csv";
+   for(int i=1;FileIsExist(file) && i<=100;i++) file=stem+"_"+IntegerToString(i)+".csv";
+   if(FileIsExist(file)) return INIT_FAILED;
    ledger=FileOpen(file,FILE_WRITE|FILE_CSV|FILE_ANSI|FILE_SHARE_READ,',');
    if(ledger==INVALID_HANDLE) return INIT_FAILED;
    if(FileWrite(ledger,"experiment","symbol","event","utc","reason","side","bid","ask","lots","price",
@@ -251,6 +256,7 @@ bool ReconcileOne(const int index,const datetime now,const bool history_ready)
    ulong seen[];
    int n=HistoryDealsTotal();
    double epsilon=MathMax(SymbolInfoDouble(_Symbol,SYMBOL_VOLUME_STEP)*0.001,1e-10);
+   double tick_size=SymbolInfoDouble(_Symbol,SYMBOL_TRADE_TICK_SIZE);
    // First pass: identify ownership and validate all deal IDs/entry risk.
    for(int i=0;i<n;i++)
    {
@@ -287,9 +293,22 @@ bool ReconcileOne(const int index,const datetime now,const bool history_ready)
          if(!HistoryDealGetDouble(d,DEAL_SL,sl) || sl<=0 || price<=0 ||
             !OrderCalcProfit(side,_Symbol,v,price,sl,p) || p>=0)
             s.valid_risk=false;
-         else s.risk+=-p;
+         else
+         {
+            if(s.entry_stop==0) s.entry_stop=sl;
+            else if(MathAbs(sl-s.entry_stop)>tick_size*0.1) s.valid_risk=false;
+            s.risk+=-p;
+         }
       }
-      else if(e==DEAL_ENTRY_OUT || e==DEAL_ENTRY_OUT_BY) s.out_volume+=v;
+      else if(e==DEAL_ENTRY_OUT)
+      {
+         s.out_volume+=v;
+         // For exit deals DEAL_SL records the position stop at exit; missing
+         // or changed stop cannot establish the original protected risk.
+         if(!HistoryDealGetDouble(d,DEAL_SL,sl) || sl<=0) s.exit_stop_missing=true;
+         else if(s.exit_stop==0) s.exit_stop=sl;
+         else if(MathAbs(sl-s.exit_stop)>tick_size*0.1) s.exit_stop_missing=true;
+      }
       else s.invalid_entry=true; // reversal/unsupported deal is not safe to attribute
    }
    if(!s.owns_entry || s.foreign_entry || s.invalid_entry || !s.valid_history)
@@ -317,13 +336,17 @@ bool ReconcileOne(const int index,const datetime now,const bool history_ready)
       AddId(logged_deals,d);
    }
    bool closed=ClosedOwnedPosition(id);
+   if(tick_size<=0 || s.entry_stop<=0 ||
+      (s.out_volume>0 && (s.exit_stop_missing || s.exit_stop<=0 || MathAbs(s.entry_stop-s.exit_stop)>tick_size*0.1)) ||
+      (!closed && !OpenPositionStopMatches(id,s.entry_stop,tick_size)))
+      s.valid_risk=false;
    bool complete=history_ready && CompleteR(s,closed,SymbolInfoDouble(_Symbol,SYMBOL_VOLUME_STEP));
    position_complete[index]=complete;
    string reason=complete?"complete":(!history_ready?"ledger_history_pending":(!s.valid_risk?"risk_missing":(closed?"closed_unbalanced":"open_or_pending")));
    double net=s.profit+s.commission+s.swap+s.fee;
    // Position snapshots are idempotent; revised state supersedes earlier rows.
-   string state=StringFormat("%s;%d;%.8f;%.8f;%.8f;%.8f;%.8f;%.8f;%.8f",
-                             reason,s.count,s.in_volume,s.out_volume,s.risk,s.profit,s.commission,s.swap,s.fee);
+   string state=StringFormat("%s;%d;%.8f;%.8f;%.8f;%.8f;%.8f;%.8f;%.8f;entry_order_sl=%.8f;exit_position_sl=%.8f",
+                             reason,s.count,s.in_volume,s.out_volume,s.risk,s.profit,s.commission,s.swap,s.fee,s.entry_stop,s.exit_stop);
    if(last_position_state[index]!=state)
    {
       Record("position_state",now,state,0,0,0,s.in_volume,0,0,

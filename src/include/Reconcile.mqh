@@ -5,7 +5,8 @@
 struct ReconcileSummary
 {
    int count;
-   double in_volume,out_volume,risk,profit,commission,swap,fee;
+   double in_volume,out_volume,risk,profit,commission,swap,fee,entry_stop,exit_stop;
+   bool exit_stop_missing;
    bool owns_entry,valid_risk,valid_history,foreign_entry,invalid_entry;
 };
 bool ContainsId(const ulong &ids[],const ulong id)
@@ -33,6 +34,20 @@ bool ClosedOwnedPosition(const ulong id)
       if((ulong)OrderGetInteger(ORDER_POSITION_ID)==id) return false;
    }
    return true;
+}
+// Verify current POSITION_SL separately from the original order stop in DEAL_SL.
+bool OpenPositionStopMatches(const ulong id,const double order_stop,const double tick_size)
+{
+   if(id==0 || order_stop<=0 || tick_size<=0) return false;
+   for(int i=PositionsTotal()-1;i>=0;i--)
+   {
+      if(PositionGetTicket(i)==0) return false;
+      if((ulong)PositionGetInteger(POSITION_IDENTIFIER)!=id) continue;
+      double actual_stop=0;
+      return PositionGetDouble(POSITION_SL,actual_stop) && actual_stop>0 &&
+             MathAbs(actual_stop-order_stop)<=tick_size*0.1;
+   }
+   return false;
 }
 bool CompleteR(const ReconcileSummary &s,const bool closed,const double lot_step)
 {
