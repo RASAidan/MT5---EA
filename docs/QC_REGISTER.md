@@ -11,7 +11,8 @@ Owner decision 30 Dec 2026 07:49 AEDT: every verified mistake is logged and coun
 | Claude | 0 | Paused; no new adjudicated item |
 | Astra | 0 | Transfer blocked; not a technical mistake |
 | Grok | 0 | Limited usage; no new adjudicated item |
-| Internal engineering review | 0 | Separate fixture review pending; zero means no recorded verified mistake, not proof of perfection |
+| Internal coding builder | 2 | QC-005 metadata alias/duplicates, QC-006 malformed clock boundary |
+| Internal independent QA reviewer | 0 | No newly adjudicated mistake |
 
 ## Individual audit: 07:50 AEDT
 
@@ -29,3 +30,11 @@ Owner decision 30 Dec 2026 07:49 AEDT: every verified mistake is logged and coun
 
 ### Checkpoint instructions
 Each contributor reads the register and answers a relevant peer question; return evidence and retest or a clear blocker. Dot must invite correction of its own math, decisions and claims. Do not count a real policy or research limitation as a contributor error. No penalty for reporting a negative result. Claude paused; no new prompt. Astra/Grok scarce; relay concise consolidated requests only when necessary.
+
+## 20:56 UTC independent code red-team
+### QC-005 — Internal coding builder / smoke manifest type and duplicate validation
+**Evidence:** 40d3d2f fixture.py around lines160/169 accepts Python equality for metadata aliases: `synthetic_only=1`, `header_rows=True`, `expected_rows=float(n)` compare equal to canonical values; json.loads permits duplicate keys (`{"synthetic_only":false,"synthetic_only":true}` becomes true). Reproduced by independent reviewer; violates claimed malformed/changed metadata rejection. **Impact:** structurally ambiguous manifest could pass canonical validation. **Correction:** use duplicate-key reject loader and type-sensitive canonical serialized comparison; add alias/duplicate fixtures. **Status:** OPEN, separate smoke audit fix assigned. Reviewer: independent ledger reviewer, Dot to retest.
+### QC-006 — Internal coding builder / clock validation robustness
+**Evidence:** 7ef3f4b fixture.py around lines17–18/68–78/94–98 malformed UTC string or server None raises AttributeError; unhashable rule list raises TypeError rather than fail-closed `clock_unknown_or_contradictory`. Independent reviewer reproduced. **Impact:** fixture boundary can crash on malformed input instead of explicit quarantine. **Correction:** type checks for timezone-aware datetime, server value, rule str before use, no state mutation, unit tests. **Status:** OPEN; no claim of native safety regression. Reviewer: independent ledger reviewer; implement separately after current build preservation.
+### Uncounted coverage gap — P1 tester smoke
+Independent reviewer computed generated H1/D1 aggregates; Jan1 both symbols impulse -0.19 vs threshold .292875, Jan3 zero; Jan2 intentional no decision hour. Existing generated fixture only weak impulse skips/no tick, not native order/deal branches; BTC spread also above candidate gate. Handout already limits results to generation and no native runtime, so this is coverage gap not counted as a false claim. Add separate deterministic long/short qualifying profiles with explicit expected skip/entry/rejection and enough min-lot risk, never change rejected E003 thresholds or claim real runtime before isolated run. Config explicit ForwardMode=0/ExecutionMode=0 review. Actual official custom instruments/tester docs in handout. No new third-party downloads or live data.
