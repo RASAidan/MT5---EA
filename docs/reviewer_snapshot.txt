@@ -1,0 +1,687 @@
+RAS.Labs EA review packet - public repository files only
+Native commit 0de135ce9680cf503752e6e57b277d5aca8e0621; docs 0389a694b9ba990a75a2b892adef6b4700ce6e13
+E005 parked; Claude paused. Research/tester-only; no live orders, no real/demo activation. Please report actual findings with fixture or primary source and update handoff.
+
+===== src/E003SessionImpulse.mq5 =====
+#property strict
+#property version "1.000"
+#property description "E003 frozen research; tester default, opt-in hedging demo only"
+#include <Trade/Trade.mqh>
+#include "include/Signal.mqh"
+#include "include/Risk.mqh"
+#include "include/Session.mqh"
+#include "include/Reconcile.mqh"
+
+input bool InpEnableDemoForward=false;
+input int InpServerUtcOffsetMinutes=9999;
+const ulong MAGIC=30003003;
+const string EXP="E003";
+CTrade trade;
+int ledger=INVALID_HANDLE;
+datetime attempted_day=0;
+datetime last_close_attempt=0;
+double initial_risk=0;
+ulong tracked_positions[],logged_deals[],pending_deals[];
+string last_position_state[];
+bool position_complete[];
+datetime last_reconcile=0;
+bool ledger_healthy=false;
+bool ledger_io_ok=true;
+string last_ledger_state="";
+
+string UTC(const datetime server)
+{
+   return TimeToString(UtcFromServer(server,InpServerUtcOffsetMinutes),TIME_DATE|TIME_SECONDS);
+}
+void Record(string event_name,datetime server,string reason,int side=0,double bid=0,double ask=0,
+            double lots=0,double price=0,double stop=0,double risk=0,uint retcode=0,
+            ulong deal=0,ulong position_id=0,double profit=0,double commission=0,double swap=0,
+            double fee=0,double pnl_r=0,bool has_r=false)
+{
+   if(ledger==INVALID_HANDLE) return;
+   ResetLastError();
+   if(FileWrite(ledger,EXP,_Symbol,event_name,UTC(server),reason,side,bid,ask,lots,price,stop,(risk>0?DoubleToString(risk,8):""),
+             retcode,deal,position_id,profit,commission,swap,fee,(has_r?DoubleToString(pnl_r,8):""))==0) { ledger_io_ok=false; Print("E003 ledger write failed: ",GetLastError()); }
+   ResetLastError(); FileFlush(ledger);
+   if(GetLastError()!=0) { ledger_io_ok=false; Print("E003 ledger flush failed: ",GetLastError()); }
+}
+bool OwnPosition(ulong &ticket)
+{
+   ticket=0;
+   for(int i=PositionsTotal()-1;i>=0;i--)
+   {
+      ulong candidate=PositionGetTicket(i);
+      if(candidate>0 && PositionGetString(POSITION_SYMBOL)==_Symbol &&
+         (ulong)PositionGetInteger(POSITION_MAGIC)==MAGIC)
+      { ticket=candidate; return true; }
+   }
+   return false;
+}
+bool SymbolOccupied()
+{
+   for(int i=PositionsTotal()-1;i>=0;i--)
+      if(PositionGetTicket(i)>0 && PositionGetString(POSITION_SYMBOL)==_Symbol) return true;
+   for(int i=OrdersTotal()-1;i>=0;i--)
+      if(OrderGetTicket(i)>0 && OrderGetString(ORDER_SYMBOL)==_Symbol) return true;
+   return false;
+}
+bool EnteredToday(const datetime utc_day)
+{
+   datetime start=utc_day+InpServerUtcOffsetMinutes*60;
+   if(!HistorySelect(start,TimeCurrent())) return true; // fail closed
+   for(int i=HistoryDealsTotal()-1;i>=0;i--)
+   {
+      ulong deal=HistoryDealGetTicket(i);
+      if(deal>0 && HistoryDealGetString(deal,DEAL_SYMBOL)==_Symbol &&
+         (ulong)HistoryDealGetInteger(deal,DEAL_MAGIC)==MAGIC &&
+         HistoryDealGetInteger(deal,DEAL_ENTRY)==DEAL_ENTRY_IN) return true;
+   }
+   return false;
+}
+bool LoadSignal(datetime server_noon,E003Signal &s,string &why)
+{
+   int before=iBarShift(_Symbol,PERIOD_H1,server_noon+3600,true);
+   if(before<1) { why="missing_closed_impulse"; return false; }
+   MqlRates h[],d[];
+   if(CopyRates(_Symbol,PERIOD_H1,before,243,h)!=243) { why="insufficient_h1"; return false; }
+   int ds=iBarShift(_Symbol,PERIOD_D1,server_noon,false);
+   if(ds<0) { why="missing_daily"; return false; }
+   if(CopyRates(_Symbol,PERIOD_D1,ds+1,21,d)!=21) { why="insufficient_daily"; return false; }
+   return EvaluateE003(h,d,server_noon,s,why);
+}
+int OnInit()
+{
+   if(!CanExecute(InpEnableDemoForward)) { Print("E003: tester or explicit hedging demo required"); return INIT_FAILED; }
+   if(InpServerUtcOffsetMinutes<-840 || InpServerUtcOffsetMinutes>840 || InpServerUtcOffsetMinutes%60!=0)
+      return INIT_PARAMETERS_INCORRECT;
+   // Avoid silently applying strategy to arbitrary instruments.
+   if(StringFind(_Symbol,"BTC")!=0 && StringFind(_Symbol,"XAU")!=0 && StringFind(_Symbol,"GOLD")!=0)
+      return INIT_PARAMETERS_INCORRECT;
+   if(!MQLInfoInteger(MQL_TESTER) && WithinEntryWindow(UtcFromServer(TimeCurrent(),InpServerUtcOffsetMinutes)))
+      attempted_day=UtcDay(UtcFromServer(TimeCurrent(),InpServerUtcOffsetMinutes));
+   trade.SetExpertMagicNumber(MAGIC); trade.SetAsyncMode(false);
+   if(!trade.SetTypeFillingBySymbol(_Symbol)) return INIT_FAILED;
+   string stem=StringFormat("E003_%s_%s_%I64d_%I64u",_Symbol,MQLInfoInteger(MQL_TESTER)?"tester":"demo",(long)TimeLocal(),GetTickCount64());
+   string file=stem+".csv";
+   for(int i=1;FileIsExist(file) && i<=100;i++) file=stem+"_"+IntegerToString(i)+".csv";
+   if(FileIsExist(file)) return INIT_FAILED;
+   ledger=FileOpen(file,FILE_WRITE|FILE_CSV|FILE_ANSI|FILE_SHARE_READ,',');
+   if(ledger==INVALID_HANDLE) return INIT_FAILED;
+   if(FileWrite(ledger,"experiment","symbol","event","utc","reason","side","bid","ask","lots","price",
+             "stop","initial_risk_account_ccy","retcode","deal","position_id","profit","commission","swap","fee","completed_position_R")==0)
+   { FileClose(ledger); ledger=INVALID_HANDLE; return INIT_FAILED; }
+   return INIT_SUCCEEDED;
+}
+void OnDeinit(const int reason)
+{
+   if(ledger!=INVALID_HANDLE)
+   {
+      if(CanExecute(InpEnableDemoForward)) ReconcileAll(TimeCurrent());
+      FileClose(ledger);
+   }
+}
+
+void OnTick()
+{
+   // Re-check mode at EVERY trading event, never trust init after account change.
+   if(!CanExecute(InpEnableDemoForward)) return;
+   MqlTick tick;
+   if(!SymbolInfoTick(_Symbol,tick) || tick.bid<=0 || tick.ask<tick.bid) return;
+   datetime now=tick.time, utc=UtcFromServer(now,InpServerUtcOffsetMinutes), day=UtcDay(utc);
+   if(now-last_reconcile>=60) ReconcileAll(now);
+   ulong ticket;
+   if(OwnPosition(ticket))
+   {
+      datetime open_utc=UtcFromServer((datetime)PositionGetInteger(POSITION_TIME),InpServerUtcOffsetMinutes);
+      if(utc>=UtcDay(open_utc)+20*3600 && now-last_close_attempt>=60 && CanExecute(InpEnableDemoForward) &&
+         PositionSelectByTicket(ticket) && PositionGetString(POSITION_SYMBOL)==_Symbol &&
+         (ulong)PositionGetInteger(POSITION_MAGIC)==MAGIC)
+      {
+         last_close_attempt=now;
+         bool sent=trade.PositionClose(ticket);
+         Record("close_request",now,sent?"time_exit":"close_failed",0,tick.bid,tick.ask,
+                0,trade.ResultPrice(),0,initial_risk,trade.ResultRetcode());
+      }
+      return;
+   }
+   if(!WithinEntryWindow(utc) || attempted_day==day) return;
+   attempted_day=day;
+   if(!ledger_healthy || !ledger_io_ok) { Record("skip",now,"ledger_incomplete"); return; }
+   if(SymbolOccupied() || EnteredToday(day)) { Record("skip",now,"position_order_or_prior_entry"); return; }
+   E003Signal s; string why;
+   if(!LoadSignal(day+12*3600+InpServerUtcOffsetMinutes*60,s,why))
+   { Record("skip",now,why); return; }
+   Record("signal",now,StringFormat("qualifies;impulse=%.8f;slow=%.8f;DTR=%.8f;HTR=%.8f",
+          s.impulse,s.slow,s.daily_atr,s.hourly_atr),s.side,tick.bid,tick.ask);
+   if(tick.ask-tick.bid>s.hourly_atr*0.10) { Record("skip",now,"wide_spread",s.side,tick.bid,tick.ask); return; }
+   ENUM_ORDER_TYPE side=(s.side>0)?ORDER_TYPE_BUY:ORDER_TYPE_SELL;
+   double entry=(s.side>0)?tick.ask:tick.bid;
+   double size_tick=SymbolInfoDouble(_Symbol,SYMBOL_TRADE_TICK_SIZE);
+   if(size_tick<=0) { Record("skip",now,"invalid_tick_size"); return; }
+   double raw=entry-s.side*s.hourly_atr;
+   double stop=NormalizeDouble((s.side>0?MathFloor(raw/size_tick):MathCeil(raw/size_tick))*size_tick,_Digits);
+   double min_dist=SymbolInfoInteger(_Symbol,SYMBOL_TRADE_STOPS_LEVEL)*_Point;
+   if(stop<=0 || (s.side>0?tick.bid-stop:stop-tick.ask)<min_dist)
+   { Record("skip",now,"broker_stop_distance"); return; }
+   double lots=0,risk=0;
+   if(!SizeE003(_Symbol,side,entry,stop,AccountInfoDouble(ACCOUNT_EQUITY),AccountInfoDouble(ACCOUNT_MARGIN_FREE),lots,risk,why))
+   { Record("skip",now,why,s.side,tick.bid,tick.ask); return; }
+   if(!CanExecute(InpEnableDemoForward) || SymbolOccupied() || !ledger_io_ok) { Record("skip",now,"guard_or_occupied"); return; }
+   initial_risk=risk;
+   // The requested stop is logged below, and actual risk is reconstructed from history DEAL_SL.
+   bool sent=(s.side>0)?trade.Buy(lots,_Symbol,entry,stop,0,EXP):trade.Sell(lots,_Symbol,entry,stop,0,EXP);
+   Record("entry_request",now,sent?"submitted_check_retcode":"entry_failed",s.side,tick.bid,tick.ask,
+          lots,trade.ResultPrice(),stop,risk,trade.ResultRetcode());
+}
+
+// Tracking by position identifier (not ticket) survives position-ticket changes.
+void TrackPosition(const ulong id)
+{
+   if(id==0 || ContainsId(tracked_positions,id)) return;
+   int n=ArraySize(tracked_positions);
+   if(ArrayResize(tracked_positions,n+1)!=n+1) return;
+   if(ArrayResize(last_position_state,n+1)!=n+1 || ArrayResize(position_complete,n+1)!=n+1)
+   {
+      ArrayResize(tracked_positions,n);
+      return;
+   }
+   tracked_positions[n]=id;
+   last_position_state[n]="";
+   position_complete[n]=false;
+}
+void FlagPosition(const ulong id)
+{
+   for(int i=0;i<ArraySize(tracked_positions);i++)
+      if(tracked_positions[i]==id) { position_complete[i]=false; return; }
+}
+// Read-only recovery sweep. Previously closed positions older than two days
+// after a restart require offline reconciliation from exported history/logs.
+bool DiscoverRecent(const datetime now)
+{
+   if(!HistorySelect(now-2*86400,now)) return false;
+   int n=HistoryDealsTotal();
+   for(int i=0;i<n;i++)
+   {
+      ulong d=HistoryDealGetTicket(i);
+      if(d==0) return false;
+      if(HistoryDealGetString(d,DEAL_SYMBOL)!=_Symbol) continue;
+      ulong id=(ulong)HistoryDealGetInteger(d,DEAL_POSITION_ID);
+      if((ulong)HistoryDealGetInteger(d,DEAL_MAGIC)==MAGIC &&
+         HistoryDealGetInteger(d,DEAL_ENTRY)==DEAL_ENTRY_IN)
+      {
+         if(id==0) return false;
+         TrackPosition(id);
+      }
+      if(ContainsId(tracked_positions,id) && !ContainsId(logged_deals,d)) FlagPosition(id);
+   }
+   ulong ticket;
+   if(OwnPosition(ticket)) TrackPosition((ulong)PositionGetInteger(POSITION_IDENTIFIER));
+   return true;
+}
+bool ResolvePending()
+{
+   ulong unresolved[];
+   for(int i=0;i<ArraySize(pending_deals);i++)
+   {
+      ulong d=pending_deals[i];
+      if(!HistoryDealSelect(d))
+      {
+         AddId(unresolved,d);
+         continue;
+      }
+      if(HistoryDealGetString(d,DEAL_SYMBOL)!=_Symbol) continue;
+      ulong id=(ulong)HistoryDealGetInteger(d,DEAL_POSITION_ID);
+      if(id==0) { AddId(unresolved,d); continue; }
+      // Other-magic exit deals of already identified own positions also count.
+      if((ulong)HistoryDealGetInteger(d,DEAL_MAGIC)==MAGIC || ContainsId(tracked_positions,id))
+      {
+         TrackPosition(id);
+         FlagPosition(id);
+      }
+   }
+   ArrayCopy(pending_deals,unresolved);
+   ArrayResize(pending_deals,ArraySize(unresolved));
+   return ArraySize(pending_deals)==0;
+}
+bool ReconcileOne(const int index,const datetime now,const bool history_ready)
+{
+   ulong id=tracked_positions[index];
+   if(!HistorySelectByPosition(id))
+   {
+      if(last_position_state[index]!="history_missing")
+      {
+         Record("position_state",now,"history_missing",0,0,0,0,0,0,0,0,0,id);
+         last_position_state[index]="history_missing";
+      }
+      return false;
+   }
+   ReconcileSummary s;
+   ZeroMemory(s);
+   s.valid_history=true; s.valid_risk=true;
+   ulong seen[];
+   int n=HistoryDealsTotal();
+   double epsilon=MathMax(SymbolInfoDouble(_Symbol,SYMBOL_VOLUME_STEP)*0.001,1e-10);
+   double tick_size=SymbolInfoDouble(_Symbol,SYMBOL_TRADE_TICK_SIZE);
+   // First pass: identify ownership and validate all deal IDs/entry risk.
+   for(int i=0;i<n;i++)
+   {
+      ulong d=HistoryDealGetTicket(i);
+      if(d==0) { s.valid_history=false; continue; }
+      if(ContainsId(seen,d)) continue;
+      AddId(seen,d);
+      if((ulong)HistoryDealGetInteger(d,DEAL_POSITION_ID)!=id ||
+         HistoryDealGetString(d,DEAL_SYMBOL)!=_Symbol) { s.valid_history=false; continue; }
+      s.count++;
+      long e=0,typ=0;
+      double v=0,price=0,sl=0,p=0,profit=0,commission=0,swap=0,fee=0;
+      if(!HistoryDealGetInteger(d,DEAL_ENTRY,e) || !HistoryDealGetInteger(d,DEAL_TYPE,typ) ||
+         !HistoryDealGetDouble(d,DEAL_VOLUME,v) || !HistoryDealGetDouble(d,DEAL_PRICE,price) ||
+         !HistoryDealGetDouble(d,DEAL_PROFIT,profit) || !HistoryDealGetDouble(d,DEAL_COMMISSION,commission) ||
+         !HistoryDealGetDouble(d,DEAL_SWAP,swap) || !HistoryDealGetDouble(d,DEAL_FEE,fee))
+      { s.valid_history=false; continue; }
+      s.profit+=profit;
+      s.commission+=commission;
+      s.swap+=swap;
+      s.fee+=fee;
+      if(v<=0 || (typ!=DEAL_TYPE_BUY && typ!=DEAL_TYPE_SELL))
+      {
+         // Nontrade accounting associated with the position is included,
+         // but unknown trade volume or unsupported event fails R closed.
+         s.invalid_entry=true; continue;
+      }
+      if(e==DEAL_ENTRY_IN)
+      {
+         if((ulong)HistoryDealGetInteger(d,DEAL_MAGIC)==MAGIC) s.owns_entry=true;
+         else s.foreign_entry=true;
+         s.in_volume+=v;
+         ENUM_ORDER_TYPE side=(typ==DEAL_TYPE_BUY)?ORDER_TYPE_BUY:ORDER_TYPE_SELL;
+         if(!HistoryDealGetDouble(d,DEAL_SL,sl) || sl<=0 || price<=0 ||
+            !OrderCalcProfit(side,_Symbol,v,price,sl,p) || p>=0)
+            s.valid_risk=false;
+         else
+         {
+            if(s.entry_stop==0) s.entry_stop=sl;
+            else if(MathAbs(sl-s.entry_stop)>tick_size*0.1) s.valid_risk=false;
+            s.risk+=-p;
+         }
+      }
+      else if(e==DEAL_ENTRY_OUT)
+      {
+         s.out_volume+=v;
+         // For exit deals DEAL_SL records the position stop at exit; missing
+         // or changed stop cannot establish the original protected risk.
+         if(!HistoryDealGetDouble(d,DEAL_SL,sl) || sl<=0) s.exit_stop_missing=true;
+         else if(s.exit_stop==0) s.exit_stop=sl;
+         else if(MathAbs(sl-s.exit_stop)>tick_size*0.1) s.exit_stop_missing=true;
+      }
+      else s.invalid_entry=true; // reversal/unsupported deal is not safe to attribute
+   }
+   if(!s.owns_entry || s.foreign_entry || s.invalid_entry || !s.valid_history)
+   {
+      if(last_position_state[index]!="ownership_or_history_missing")
+      {
+         Record("position_state",now,"ownership_or_history_missing",0,0,0,0,0,0,0,0,0,id);
+         last_position_state[index]="ownership_or_history_missing";
+      }
+      return false;
+   }
+   // Raw deal rows are emitted once per unique ID in this ledger file.
+   for(int i=0;i<ArraySize(seen);i++)
+   {
+      ulong d=seen[i];
+      if(ContainsId(logged_deals,d)) continue;
+      long e=HistoryDealGetInteger(d,DEAL_ENTRY);
+      Record("deal",(datetime)HistoryDealGetInteger(d,DEAL_TIME),
+             EnumToString((ENUM_DEAL_ENTRY)e)+";"+EnumToString((ENUM_DEAL_REASON)HistoryDealGetInteger(d,DEAL_REASON)),
+             HistoryDealGetInteger(d,DEAL_TYPE)==DEAL_TYPE_BUY?1:-1,0,0,
+             HistoryDealGetDouble(d,DEAL_VOLUME),HistoryDealGetDouble(d,DEAL_PRICE),
+             HistoryDealGetDouble(d,DEAL_SL),0,0,d,id,
+             HistoryDealGetDouble(d,DEAL_PROFIT),HistoryDealGetDouble(d,DEAL_COMMISSION),
+             HistoryDealGetDouble(d,DEAL_SWAP),HistoryDealGetDouble(d,DEAL_FEE));
+      AddId(logged_deals,d);
+   }
+   bool closed=ClosedOwnedPosition(id);
+   if(tick_size<=0 || s.entry_stop<=0 ||
+      (s.out_volume>0 && (s.exit_stop_missing || s.exit_stop<=0 || MathAbs(s.entry_stop-s.exit_stop)>tick_size*0.1)) ||
+      (!closed && !OpenPositionStopMatches(id,s.entry_stop,tick_size)))
+      s.valid_risk=false;
+   bool complete=history_ready && CompleteR(s,closed,SymbolInfoDouble(_Symbol,SYMBOL_VOLUME_STEP));
+   position_complete[index]=complete;
+   string reason=complete?"complete":(!history_ready?"ledger_history_pending":(!s.valid_risk?"risk_missing":(closed?"closed_unbalanced":"open_or_pending")));
+   double net=s.profit+s.commission+s.swap+s.fee;
+   // Position snapshots are idempotent; revised state supersedes earlier rows.
+   string state=StringFormat("%s;%d;%.8f;%.8f;%.8f;%.8f;%.8f;%.8f;%.8f;entry_order_sl=%.8f;exit_position_sl=%.8f",
+                             reason,s.count,s.in_volume,s.out_volume,s.risk,s.profit,s.commission,s.swap,s.fee,s.entry_stop,s.exit_stop);
+   if(last_position_state[index]!=state)
+   {
+      Record("position_state",now,state,0,0,0,s.in_volume,0,0,
+             (s.valid_risk?s.risk:0),0,0,id,s.profit,s.commission,s.swap,s.fee,
+             complete?net/s.risk:0,complete);
+      last_position_state[index]=state;
+   }
+   return s.valid_risk && s.valid_history && (complete || (!closed && s.out_volume<=s.in_volume+epsilon));
+}
+void ReconcileAll(const datetime now)
+{
+   last_reconcile=now;
+   bool discovered=DiscoverRecent(now);
+   bool resolved=ResolvePending();
+   bool good=discovered && resolved;
+   if(!discovered) Record("ledger_error",now,"history_discovery_failed");
+   if(!resolved) Record("ledger_error",now,"pending_deal_history_missing");
+   for(int i=0;i<ArraySize(tracked_positions);i++)
+      if((!position_complete[i] || !discovered || !resolved) && !ReconcileOne(i,now,discovered && resolved)) good=false;
+   ledger_healthy=good && ledger_io_ok;
+   string state=ledger_healthy?"history_healthy":"history_incomplete_reject_report";
+   if(state!=last_ledger_state)
+   { Record("ledger_state",now,state); last_ledger_state=state; }
+}
+void OnTradeTransaction(const MqlTradeTransaction &tx,const MqlTradeRequest &request,const MqlTradeResult &result)
+{
+   if(!CanExecute(InpEnableDemoForward)) return;
+   if((tx.type!=TRADE_TRANSACTION_DEAL_ADD && tx.type!=TRADE_TRANSACTION_DEAL_UPDATE &&
+       tx.type!=TRADE_TRANSACTION_DEAL_DELETE) || tx.deal==0) return;
+   if(tx.symbol!="" && tx.symbol!=_Symbol) return;
+   AddId(pending_deals,tx.deal);
+   // Rebuild from history on the next tick; never rely on callback order.
+   last_reconcile=0;
+}
+
+===== src/include/Reconcile.mqh =====
+#ifndef E003_RECONCILE_MQH
+#define E003_RECONCILE_MQH
+// Reconstruction never places orders. Only complete balanced owned positions
+// with actual entry stop values and readable history may receive position R.
+struct ReconcileSummary
+{
+   int count;
+   double in_volume,out_volume,risk,profit,commission,swap,fee,entry_stop,exit_stop;
+   bool exit_stop_missing;
+   bool owns_entry,valid_risk,valid_history,foreign_entry,invalid_entry;
+};
+bool ContainsId(const ulong &ids[],const ulong id)
+{
+   for(int i=0;i<ArraySize(ids);i++) if(ids[i]==id) return true;
+   return false;
+}
+void AddId(ulong &ids[],const ulong id)
+{
+   if(id==0 || ContainsId(ids,id)) return;
+   int n=ArraySize(ids);
+   if(ArrayResize(ids,n+1)==n+1) ids[n]=id;
+}
+bool ClosedOwnedPosition(const ulong id)
+{
+   if(id==0) return false;
+   for(int i=PositionsTotal()-1;i>=0;i--)
+   {
+      if(PositionGetTicket(i)==0) return false; // unknown position state
+      if((ulong)PositionGetInteger(POSITION_IDENTIFIER)==id) return false;
+   }
+   for(int i=OrdersTotal()-1;i>=0;i--)
+   {
+      if(OrderGetTicket(i)==0) return false;
+      if((ulong)OrderGetInteger(ORDER_POSITION_ID)==id) return false;
+   }
+   return true;
+}
+// Verify current POSITION_SL separately from the original order stop in DEAL_SL.
+bool OpenPositionStopMatches(const ulong id,const double order_stop,const double tick_size)
+{
+   if(id==0 || order_stop<=0 || tick_size<=0) return false;
+   for(int i=PositionsTotal()-1;i>=0;i--)
+   {
+      if(PositionGetTicket(i)==0) return false;
+      if((ulong)PositionGetInteger(POSITION_IDENTIFIER)!=id) continue;
+      double actual_stop=0;
+      return PositionGetDouble(POSITION_SL,actual_stop) && actual_stop>0 &&
+             MathAbs(actual_stop-order_stop)<=tick_size*0.1;
+   }
+   return false;
+}
+bool CompleteR(const ReconcileSummary &s,const bool closed,const double lot_step)
+{
+   return s.valid_history && s.owns_entry && !s.foreign_entry && !s.invalid_entry &&
+          s.valid_risk && closed && s.count>1 && s.risk>0 && lot_step>0 &&
+          s.in_volume>0 && s.out_volume>0 &&
+          MathAbs(s.in_volume-s.out_volume)<MathMax(1e-10,lot_step*0.001);
+}
+#endif
+
+===== src/include/Risk.mqh =====
+#ifndef E003_RISK_MQH
+#define E003_RISK_MQH
+double FloorLots(const double target,const double step)
+{
+   if(step<=0 || target<=0) return 0;
+   return NormalizeDouble(MathFloor(target/step+1e-9)*step,8);
+}
+// Respect both the strategy cap and the broker's symbol-wide directional cap.
+// Conservative 20% buffer on calculated stop loss; fees/gaps may exceed it.
+bool SizeE003(const string symbol,const ENUM_ORDER_TYPE side,const double entry,const double stop,
+             const double equity,const double free_margin,double &lots,double &risk,string &why)
+{
+   double minv=SymbolInfoDouble(symbol,SYMBOL_VOLUME_MIN), step=SymbolInfoDouble(symbol,SYMBOL_VOLUME_STEP);
+   double maxv=SymbolInfoDouble(symbol,SYMBOL_VOLUME_MAX), lim=SymbolInfoDouble(symbol,SYMBOL_VOLUME_LIMIT);
+   double one_loss=0;
+   if(minv<=0 || step<=0 || maxv<minv || equity<=0 || free_margin<=0 ||
+      !OrderCalcProfit(side,symbol,1.0,entry,stop,one_loss) || one_loss>=0)
+   { why="risk_spec_or_profit_calc"; return false; }
+   double cap=MathMin(maxv,0.02);
+   if(lim>0) cap=MathMin(cap,lim);
+   lots=FloorLots(MathMin(cap,equity*0.0025/(-one_loss*1.2)),step);
+   if(lots<minv) { why="below_min_lot"; return false; }
+   double margin=0,pnl=0;
+   if(!OrderCalcProfit(side,symbol,lots,entry,stop,pnl) || pnl>=0 ||
+      !OrderCalcMargin(side,symbol,lots,entry,margin) || margin<0 ||
+      margin>free_margin*0.25 || -pnl*1.2>equity*0.0025+1e-8)
+   { why="risk_or_margin_cap"; return false; }
+   risk=-pnl; why="sized"; return true;
+}
+#endif
+
+===== src/include/Session.mqh =====
+#ifndef E003_SESSION_MQH
+#define E003_SESSION_MQH
+datetime UtcFromServer(const datetime server,const int offset_mins) { return server-offset_mins*60; }
+datetime UtcDay(const datetime utc) { return utc-(utc%86400); }
+bool WithinEntryWindow(const datetime utc)
+{
+   int seconds=(int)(utc%86400);
+   // First eligible tick in the decision hour; no entry catch-up after outage.
+   return seconds>=14*3600 && seconds<15*3600;
+}
+bool CanExecute(const bool enable_demo)
+{
+   if(MQLInfoInteger(MQL_TESTER)) return true;
+   return enable_demo && AccountInfoInteger(ACCOUNT_TRADE_MODE)==ACCOUNT_TRADE_MODE_DEMO &&
+          AccountInfoInteger(ACCOUNT_MARGIN_MODE)==ACCOUNT_MARGIN_MODE_RETAIL_HEDGING;
+}
+#endif
+
+===== src/include/Signal.mqh =====
+#ifndef E003_SIGNAL_MQH
+#define E003_SIGNAL_MQH
+struct E003Signal
+{
+   datetime utc_day;
+   double impulse, slow, daily_atr, hourly_atr;
+   int side;
+};
+bool ValidBar(const MqlRates &b)
+{
+   return b.time>0 && b.open>0 && b.close>0 && b.low>0 && b.high>=MathMax(b.open,b.close) && b.low<=MathMin(b.open,b.close);
+}
+double TR(const MqlRates &bar,const double previous_close)
+{
+   return MathMax(bar.high-bar.low,MathMax(MathAbs(bar.high-previous_close),MathAbs(bar.low-previous_close)));
+}
+// Inputs oldest first; 241 H1 bars end at 12:00 UTC, followed by 12/13 UTC;
+// 21 D1 bars end no later than noon. All price data are closed at decision.
+bool EvaluateE003(const MqlRates &h[],const MqlRates &d[],const datetime noon_server,E003Signal &s,string &why)
+{
+   if(ArraySize(h)!=243 || ArraySize(d)!=21) { why="missing_history"; return false; }
+   for(int i=0;i<243;i++)
+      if(!ValidBar(h[i]) || (i>0 && h[i].time<=h[i-1].time)) { why="invalid_h1"; return false; }
+   for(int i=0;i<21;i++)
+      if(!ValidBar(d[i]) || (i>0 && d[i].time<=d[i-1].time)) { why="invalid_d1"; return false; }
+   if(h[240].time!=noon_server-3600 || h[241].time!=noon_server || h[242].time!=noon_server+3600)
+   { why="missing_session_bars"; return false; }
+   if(d[20].time+86400>noon_server) { why="unclosed_daily"; return false; }
+   s.daily_atr=0; s.hourly_atr=0;
+   for(int i=1;i<=20;i++) s.daily_atr+=TR(d[i],d[i-1].close)/20.0;
+   // At 14:00, 14 completed-bar TR mean ends at the 13:00 UTC bar.
+   for(int i=229;i<=242;i++) s.hourly_atr+=TR(h[i],h[i-1].close)/14.0;
+   s.impulse=h[242].close-h[241].open;
+   s.slow=MathLog(h[240].close/h[0].close);
+   s.side=0;
+   if(s.daily_atr<=0 || s.hourly_atr<=0) { why="zero_range"; return false; }
+   if(MathAbs(s.impulse)<0.25*s.daily_atr) { why="weak_impulse"; return false; }
+   if(s.impulse*s.slow<=0) { why="trend_mismatch"; return false; }
+   s.side=(s.impulse>0)?1:-1;
+   why="qualifies"; return true;
+}
+#endif
+
+===== tests/E003_QA_AUDIT.md =====
+# E003 offline safety QA audit
+
+This is an offline check of native source and hypothetical contract arithmetic, not broker or Strategy Tester execution. E003 remains rejected for cost stress and statistically inconclusive. No market history, orders, credentials or account settings were accessed for this audit.
+
+Run: `python -m unittest discover -s tests -v`
+
+24 tests (8 original and 16 additional): synthetic BTC/gold contract multiplier, min lot and step, volume cap, margin and stop-side rejection, tick rounding, explicit UTC offset and DST segment boundaries, time-exit recovery after a session lock, static real/contest account guards, same-day entry/restart checks, duplicate deals, missing risk, partial-fill and partial-exit reconciliation. BTC 1 unit and gold 100 units are hypothetical USD linear contracts, not verified XM specifications. Source checks do not prove MQL execution behavior.
+
+Example: two synthetic BTC fills at 40,000 and 40,020 each .01 lot, common stop 39,500. Actual initial risk = 5 + 5.2 = 10.2 (not the requested 10); net P&L 14.86; total R = 1.45686. A duplicate ticket must be counted once; a conflicting duplicate fails reconciliation. Missing entries on restart, missing stop risk, unbalanced entry/exit volume or absent exit prevent a completed position R.
+
+## Native audit: unresolved before any demo-forward review
+
+- **P0 ledger idempotency / completeness.** Native history-based reconstruction, per-file raw deal dedup, pending-history retry and entry-order DEAL_SL risk are now implemented, with current POSITION_SL and historical exit DEAL_SL consistency checks. This does not prove continuous stop protection or prior unseen stop modifications. R appears only on a complete balanced closed owned position, with unsupported OUT_BY/INOUT/cancelled events failing closed; missing risk/history blocks new entry but not owned time exit. Offline fixtures and compile pass; actual MT5 delivery sequence, corrected/deleted broker history, cross-restart exported-history reconciliation, and out-of-order fills remain unverified. Raw deal rows are first seen; latest position state supersedes earlier snapshots; reconcile older closed positions and corrections from broker history offline.
+- **P0 concurrency / recovery.** One instance per symbol is a deployment constraint, not an atomic account-level lock. Two simultaneous charts with same magic could both pass occupancy checks. Restart during demo entry hour fails closed; failed attempt recovery outside the hour and history unavailability are conservative. Validate single-owner scope under terminal reconnection and duplicate events; do not assume repeated callback or partial-close timing.
+- **P1 contract / execution.** CalcProfit and CalcMargin return broker-native account currency, but synthetic assumptions do not establish BTC or XAU contract size, tick, margin rate, volume step or min stop/freeze. Need each symbol's actual specification and account currency in isolated tester or owner-approved demo read-only check. Native request-price risk can be exceeded by actual fills, slippage, commissions or gaps despite 20% reserve; an observed breach must be recorded. CTrade boolean result does not prove execution; check retcode and complete deal history. Broker time-exit rejection/retry, pending stop availability, session closure and partial fill require real tester validation.
+- **P1 clock / data.** Constant explicit server UTC offset works within correct segments; no DST auto-detection and wrong offset can move entry by a whole hour. Exclude transition days, verify server-time mapping and gaps/holiday schedule. Broker D1 bar schedule differs from public UTC aggregate; H1 trading-bar gaps across closures require a coverage check. No broker tester parity is established.
+- **P2 statistical gate.** Only frozen E003 research implementation and negative/inconclusive public proxy evidence. No positive allocation or profit claims, no forward orders requested, all prospective variants separate experiment IDs. No sealed history is used.
+
+The offline reference reconstructor is a fixture, not an accounting engine integrated into the EA. Trade execution and account-mode guard remain static source checks until isolated broker Strategy Tester is available.
+
+===== docs/ARCHITECTURE.md =====
+# Architecture decision record: MQL5 + Python, optional Rust
+
+## MQL5 native runtime
+Broker symbol/session/margin rules, tick events and order accounting live in MetaTrader. Native .mq5 -> .ex5 runs under Strategy Tester. No live adapter in this phase. Keep pure signal/risk functions deterministic and separate from tester execution. Use CopyRates/CopyBuffer with completed bars, SymbolInfoTick for bid/ask, SymbolInfo* for dynamic specifications, OrderCalcProfit/Margin, OrderCheck, and OnTradeTransaction for simulated fills. OnInit fails outside MQL_TESTER; all order paths also assert that guard. Use distinct strategy magic and isolated tester profile. No DLLs or external network dependency.
+
+Proposed modules (not implemented):
+- `src/EAResearch.mq5`: orchestration, guard, state machine.
+- `src/include/Signal.mqh`: frozen signal; no order calls.
+- `Risk.mqh`: tick-value-aware sizing rounded down to broker step; skip below min lot; account for fees, slip, margin and exposure.
+- `TesterLedger.mqh`: reconcile deal ID, requested/filled volume, price, commission, swap, reason, timing.
+- `Session.mqh`: server timezone, sessions/rollover/weekends. No new order when unavailable; forced-time-exit cost model.
+- `tests/`: pure deterministic fixtures; duplicate ticks, gaps, stop/target ambiguity, invalid specs, lot rounding, stale quotes and rejected simulated orders.
+- `research/`: Python reference backtest, data manifest and rolling evaluation.
+
+## Why not Rust for the EA?
+Rust is strong for deterministic, parallel high-throughput replay, structured data and state machines. But MT5 runs native MQL5 EAs; a Rust DLL/bridge adds state synchronization, OS and security/runtime dependencies and does not make broker execution more accurate. H1/15m rules are not compute-bound. Use Python/pandas for exploratory research and test parity. Profile before introducing an independent offline Rust engine; if justified, use typed event schemas, deterministic snapshots and parity tests with Python and MQL5. An external engine cannot substitute for Strategy Tester real ticks.
+
+## Event ledger schema
+`experiment_id, symbol, signal_utc, entry_utc, exit_utc, signal_side, entry_bid, entry_ask, expected_entry, actual_entry, exit_bid, exit_ask, actual_exit, requested_lots, filled_lots, initial_risk_usd, spread, commission, swap, slippage, reason, retcode, pnl_usd, pnl_R, data_quality, build_hash`.
+
+No account identifiers or keys in exported public artifacts. Record missing values as missing, never zero by assumption.
+
+===== docs/TEST_PROTOCOL.md =====
+# Test protocol (freeze before evaluation)
+
+## 1. Data / independence
+Record exact instrument and contract size, exchange/broker/source, data date range, time basis (UTC vs broker server/DST), granularity, gap/duplicate checks, tick and spread coverage, checksum and permitted split. BTC spot exchange bars are a proxy for BTC CFD; a gold-backed token is not XAU CFD. No copying private data to GitHub. Practice 2021ΓÇô23 only. Sealed 2024ΓÇô26 stays unopened unless owner authorizes a specific frozen test; keep chronological embargo >= maximum hold. Never report training performance as out-of-sample.
+
+## 2. Execution model
+Market entry on next eligible observed bid/ask; exit at opposite quote. Use actual tester commissions, swaps, funding where applicable; model partial fill/rejection, size step, min lot, min stop/freeze distances, adverse gaps and spread spikes. Stress twice typical observed spread and realistic adverse slippage/current broker constraints; use explicit proxy costs if no actual ticks. Don't double-count spread already embedded in quotes. If coarse bars hit both stop/target, assume adverse-first, or reject ambiguous path; stop gaps fill at worse observed price. No same-bar lookahead or assuming TP price fills during gaps. Stop is not guaranteed. Run one instrument at a time initially.
+
+## 3. Benchmarks/gates
+- Fixed rule, no further tuning on evaluation period. Log all variants and sources including failures. Compare flat cash, matched time/volatility/side random signals with identical sizing/cost/exit, and simple baseline. Report per symbol separately.
+- Score dollar and R net P&L, per opportunity and per trade, expected value, hit rate, downside tail/max drawdown, profit factor, fees/commission/spread/swap, trade frequency, rejection counts, and month/market regime slices. Include trade distribution, no cherry-picked win rate.
+- Screen 2021ΓÇô23; reject net <=0 or failure under stress. For confirmation require >=100 independent non-overlapping outcomes over >=26 weeks, positive lower 95% weekly-block bootstrap confidence bound on net expectancy and incremental benefit, and no catastrophic regime concentration. Correct for all tested variants (pre-registered Holm/FDR). Insufficient sample = inconclusive, not pass. No production risk after only exploratory screens.
+- Use an isolated portable MetaTrader profile with no production credentials, no DLLs/live trading, no account changes, and tester local agents only. M1 OHLC/generated ticks smoke only; real-tick validation separate when available. Broker history sync may load unrelated dates; do not run a sync that violates sealed-data constraints. Record errors/rejections, tester quality and actual pass/fail.
+
+===== research/EXPERIMENTS.md =====
+# Experiment registry
+
+Status vocabulary: PARKED / PROPOSED / FROZEN / EXPLORE / REJECT / INCONCLUSIVE / CONFIRMED (independent). No confirmed strategy.
+
+| ID | Hypothesis | Status | Evidence / next gate |
+|---|---|---|---|
+| E000 | Generic closed H1 Donchian breakout, trend filter, ATR stop/target | REJECT (proxy) | Prior public BTC practice screen negative after cost. Existing baseline source retained locally; no live signals. |
+| E001 | Large H1 shock + volume spike, fade exhaustion | REJECT (BTC spot-volume proxy) | 2021ΓÇô23 26,280 H1 public BTC bars; 326 non-overlapping matched events. 10bp net -0.241R, control -0.124R; 20bp net -0.368R, control -0.270R; delayed entries also negative. Exact XM tick-volume strategy untested; do not relabel result. |
+| E002 | Quote compression after a temporary spread shock, fixed horizon reversal | PROPOSED / DATA BLOCKED | Requires broker bid/ask tick sequence and actual session spread; not reconstructible from OHLC. Specify persistent spread window, compression cutoff, fixed horizon, matched null before data. |
+| E003 | Session impulse aligned with slow trend | REJECT FOR RISK / INCONCLUSIVE (BTC proxy) | 59 selected; +0.08448R at 10bp, -22.809bp mean notional, -0.02775R at 20bp; weekly CI crosses zero. Native branch engineering fixture only; no retuning failed sample. Gold broker parity untested. |
+| E004 | ATR-compression and anchor-band mean-reversion | PROPOSED / UNSPECIFIED | Anchor, compression and holding parameters not yet frozen; exclude from performance claims until exact falsifiable design. |
+| E005 | XAU London overnight-premium decay | PARKED (owner 07:24 AEDT) | Not tested or rejected; no acquisition, opening data, redraft or tests unless owner reopens. Prior related studies overlap. |
+
+E001 reference specification: lagged SMA24 true range; shock H1 range >=2.5 ATR, close in outer 20% of range and current base volume >=2x prior 24h median. Fade next bar open, target 40% shock range from shock close, stop 1 ATR beyond shock extreme, exit after 12 H1 bars; non-overlap 12h. Gap stops worse open, same-bar stop first, no unrealistically favorable fills. Proxy base volume is not broker tick volume. Full raw data and private journals stay off public GitHub. No sealed data accessed.
+
+## E005 draft - XAU London overnight-premium decay
+
+**PARKED by owner, 30 Dec 2026; historical draft retained for audit only. Do not test, redraft or acquire data for E005.** Evidence source: [Blose, Gondhalekar & Kort, 2018](https://link.springer.com/article/10.1007/s12197-017-9403-0); original paper abstract reports overnight/day asymmetry in gold futures/spot/funds. [Batten et al., 2017](https://doi.org/10.1371/journal.pone.0174232) documents intraday precious-metal price/spread patterns. [LBMA market benchmark schedule](https://www.lbma.org.uk/prices-and-data/lbma-precious-metal-prices) provides London time anchors; actual auction prices not used. These sources do not establish this conditional XM CFD result.
+
+- Hypothesis: prior afternoon-to-morning gold premium may partially decay during the next London daytime window. Compare conditional selection against same-time unconditional short shadow; do not confuse unconditional intraday drift with incremental signal.
+- 2021-23 authorized research only, Tue-Fri when previous day and current day ordinary London auction days, local Europe/London DST mapping; explicit broker clock verification. Last complete bid/ask at or before 15:00 previous day and 10:30 current day, at most 60s old. Midpoint m=(bid+ask)/2; x=log(m_am/m_prior_pm). Record every scheduled opportunity, not selected-only. x>0 is conditional synthetic short research label; x<=0 control/no exposure. Wait five minutes to separate observation and next entry; first quote at or after 10:35 local within 60s. Simulated bid entry and ask cover at first quote at/after 14:50; no auction result, no carry or take profit. Data gaps explicitly unavailable, not dropped or assumed fills.
+- Fixed adverse stop: entry_bid*exp(V20), V20 median log(high/low midpoint) over prior 20 complete comparable 10:35-14:50 sessions. Stop trigger uses ask and first observed adverse quote, not guaranteed stop price. With missing valid lookback, mark data blocked. Simulate each valid opportunity once and forbid overlap. No trading code/positions.
+- Costs: actual quote spread embedded, 1bp adverse each side + documented commission; if unknown, 2bp round-trip additional fee sensitivity only (not actual broker fee). Stress with doubled observed spread and 2bp per side adverse slippage, 2x documented base fees, entry delay to 10:40 on same opportunity cohort, no double counting. If forced hold, actual swap required. Fee unknown or no valid quotes = no broker parity.
+- Matched null: same-time fixed-direction shadow on all valid sessions and frequency-preserving block randomized selection within quarter and lagged volatility tercile (weekday matching if cells permit; freeze sparse-bin rule prior to any screen). Primary paired net bps versus matched control and unconditional shadow; report all-opportunity economics, position R diagnostic, selection coverage and missingness bounds. Weekly dependence inference, >=100 independent matched opportunities spanning >=26 weeks, positive lower confidence bounds for net and incremental lift under base and stress; reject net<=0 or lift<=0, stress failure, unstable concentration or inadequate sample. 2024-26 sealed. Data coverage and licenses first.
+- DeepSeek challenge: positive x may just proxy unconditional daytime drift or price regime; derive conditional matched contrast and selection-bias treatment. Gemini challenge: BST boundaries, quote age and ask-side stop gap in synthetic fixtures; no OHLC fill assumptions. Google source check: distinguish published result from proposed extrapolation. No new execution or sealed data. No claims of profitability.
+
+===== AGENTS.md =====
+# AGENTS ΓÇö engineering and research contract
+
+1. Owner sets scope. Planning phase: do not change the existing live environment, broker settings, open orders, or the existing local EA. Research/testing only. No unattended live trading or funding.
+2. Work in your own branch (`research/<agent>-<experiment>` or `dev/<agent>-<feature>`). Commit small diffs. Open a PR with rationale, tests, limitations and exact evidence. No force pushes, direct pushes to main after bootstrap, or merges without owner approval. Never share credentials or use someone else's account.
+3. Keep repository public-safe: no passwords, private keys, account identifiers, personal positions, raw private journals, unlicensed data, tokens, compiled binaries or machine-specific paths. Record only public-safe aggregate metrics and citations. Review diff before publishing.
+4. Use closed bars and receive-time data. No future data, no reusing holdouts, no unstated fills. All variants get IDs; rejection is progress. Existing sealed 2024ΓÇô26 data are not to be opened. A 2021ΓÇô23 screen is exploratory, never proof of edge.
+5. MQL5 native EA and Python reference/research by default. Rust only for a demonstrated offline replay/throughput bottleneck; never replace broker-real-tick verification. No DLL requirement in initial build.
+6. Tester-only by default. A separately explicit owner-enabled demo mode must require demo account at every order path; real/contest refused unconditionally. Do not install into active MT5. No live order changes. Any production work requires separate owner decision and security review.
+7. Claude leads; Astra is second; Grok handles later signal/execution research. Dot is product manager: owns roadmap, priority, acceptance gates, all AI handoffs, QC and audits. Use free research assistants for targeted primary sources, statistics and architecture. Conserve scarce usage, ask only when needed, and log all decisions in AI_CHAT.md. Lead and owner review before merges.
+8. Before proposing an idea, state mechanism, exact signal, execution, cost, benchmark, sample gate, failure conditions and data availability. Compare independently; challenge each other with evidence, not consensus.
+
+===== DEPARTMENTS.md =====
+# Department work queue
+
+Dot owns product scope, release roadmap, acceptance criteria, dispatch, handoff, evidence verification and escalation. This is a work queue, not a promise that third-party assistants can run continuously or communicate automatically. Every active owner must have one meaningful task; do not invent filler or spend usage on duplicate results. On each checkpoint inspect branch/PR/chat status, classify as OPEN / IN PROGRESS / REVIEW / WAITING / BLOCKED / DONE, assign a concrete independent next task if useful, and relay unanswered cross-agent questions. If blocked, state exact dependency, responsible person, and next review time. All material decisions go through Claude, then Aidan. No actual live trades, merges, or permissions changes.
+
+| Department | Responsible | Current state (19:53 UTC Dec 29) | Deliverable / next action | Blocker or dependency |
+|---|---|---|---|---|
+| Lead/architecture | Claude | WAITING | Read AI_CHAT, prioritize review and sign off phase gates | Usage reset 21:00 AEDT; app opened, brief was not sent because computer control stopped. Do not repeatedly poke. |
+| Infrastructure | Astra (#2) | REVIEW / BLOCKED TRANSFER | Existing a0947b8 patch, independent fixtures, manifest/CI/isolated launcher review | Push HTTP 401; requested existing artifact transfer only, no reruns. Dot retrieves and checks. |
+| Native EA engineering | Dot | REVIEW | Remote dev/dot-e003 4ffce8d, 8/8 synthetic, compile 0/0; review demo guard and broker parity | No isolated real-tick tester or actual demo outcome yet. Aidan wires demo separately. |
+| Signal/execution | Grok | WAITING | Review evidence-backed new signal or execution contract after lead review | Conserve quota; no unnecessary queries. Prior X scan complete; do not treat social posts as edge. |
+| Quant statistics | DeepSeek | IN PROGRESS | Q-001 numerical R/notional ranking, paired evidence gate, questions back to Gemini and Google | E002 requires broker bid/ask ticks; no fake reconstruction. |
+| Architecture/test adversary | Gemini | IN PROGRESS | Q-001 ledger invariant, partial fills/restarts fixture, question to DeepSeek and Google | Await response and Dot audit. |
+| Primary research | Google AI | REVIEW | E003 research sources checked; next answer specific source/contract questions from Gemini/DeepSeek | Await those questions; no redundant browsing or retuning rejected signal. |
+| QC/audits/report | Dot | IN PROGRESS | Receive, cross-relay, test and record replies; publish audit and show unresolved issues | No merge until lead reviews and Aidan authorizes. |
+
+## Dispatch rule
+Use one primary task per department. When one is blocked, pick an independent action that advances the build, e.g. synthetic test, data validation, source verification, document review, contract parity. Do not manufacture trades, retune on used holdouts, run heavy jobs on the live PC, or waste model quota to keep a status green. Claude/Astra/Grok are scarce; batch questions at milestones. Log peer exchanges in [AI_CHAT.md](AI_CHAT.md). Update this queue as actual progress arrives; only a verified result changes status to DONE.
+
+## Accelerated roadmap (owner 06:58 AEDT Dec 30)
+[ROADMAP.md](ROADMAP.md) is canonical. Today: technical alpha and isolated smoke/data inventory before frozen screens. Dot audits existing branch; Astra transfers existing patch; Claude asked for existing historical 2021-23 data only; Grok targeted X data-source scan; DeepSeek/Gemini answer Q-001 and Google verifies sources. Actual acknowledgements and blocks recorded in AI_CHAT, not presumed.
+
+## 20:06 UTC actual checkpoint
+DeepSeek, Gemini, Google and Grok answered real assignments; Q-005 corrections recorded, Q-006 parity challenge pending. Dot independent data review completed, exact XM coverage blocked; native repair candidate 0de135c verified 24 fixtures, actual broker runtime and concurrency unresolved. Astra transfer blocked; Claude app minimized, lead brief queued. See AI_CHAT.
+
+## 20:09 UTC dispatch
+Gemini Q007 follow-up CAS pre-provisioning; Google Q006 real-tick interval verification; DeepSeek Q008 missingness bound, all working independently. Grok sources answered, conserve usage. Dot records and audits next reports. Native 0de135c pushed; 24 tests independently verified. Claude minimized, Astra artifact transfer blocked.
+
+## 20:17 UTC checkpoint
+Claude ACTIVE native desktop historical evidence and lead QC. Astra replied limited local lessons/transfer blocker. Grok prior lessons answered, DeepSeek Q009, Gemini Q010 and Google Q011 assigned. Quant-audit separate research branch verified pushed 4784578 (10 tests). Dot will collect and adjudicate; no duplicate historical experiments until Claude review.
+
+## 20:26 UTC / 07:26 AEDT - owner decision and profitability work
+- Claude remains technical lead, PAUSED until Aidan explicitly resumes; no new requests or usage credits. Preserve any completed review without claiming sign-off. Lead approval stays an outstanding release gate.
+- All departments: update DEV_HANDOUT and AI_CHAT at every 30-minute checkpoint with exact deliverable, evidence/tests, defects or blockers, next action/owner, and peer questions. Review each other, challenge assumptions, and avoid duplicate research. Dot verifies and consolidates. Astra/Grok targeted only; DeepSeek, Gemini and Google AI continue independent research on profitability rather than optimizing in-sample returns.
+- Verified native branch 0de135c: 24 synthetic tests, clean compile; quant-audit 4784578: 10 synthetic tests. Neither proves a profitable EA. Astra transfer blocked; broker history/parity and true isolated tester not yet verified. E001/E003 rejected; E005 remains draft pending prior-study overlap, no retest or sealed-data access.
+- Next tasks: DeepSeek Q009 cost-adjusted winner selection and missingness; Gemini Q010 causal time/session, bid/ask and gap fixtures; Google Q011 primary sources/provenance and permissible quote coverage. Record replies and challenge one another. For any new signal establish a frozen mechanism, independent benchmarks, fees/spread/funding/slippage and falsification; no forced profitability claims.
+
+## 20:27 UTC - completed Claude lead review and owner gate
+Lead review finished before pause; Claude is now idle and will not receive further requests until owner resumes. Claude reported independent reruns of native 24/24 and audit 10/10; accepted the native branch as engineering fixtures only, not merge/demo or strategy approval. E001 and E003 remain rejected. Owner instructed E005 PARKED; no redraft/test/data, only owner may reopen. E005-specific peer work cancelled; generic DST and cost/selection validation remain useful. Prior research summaries indicate many earlier cost failures and overlap with previously used 2024-26 periods; do not open those data or claim independence for related ideas. Related future confirmation needs genuinely fresh unseen history. Broker OHLC/spread-field files reportedly exist but no suitable 2021-23 bid/ask ticks found in limited search; exact coverage/time basis/licensing not independently established. No raw data or private paths published.
+- P0 release gate: one dedicated demo account, one terminal, one EA instance. Terminal-local mutex is not cross-terminal fencing. Unknown broker state = quarantine; require synced order/position/history reconciliation and manual owner release, never automatic. Demo remains disabled until separate verified approval.
+- Astra (only essential): synthetic interleaving where other terminal sends an order between occupancy check and fill; identify broker-side evidence and isolated tester prerequisites, do not bypass patch transfer/access. Existing patch optional until independently verified.
+- Gemini: general DST/session mapping fixture for UK/US mismatch weeks under proposed broker New York+7h rule; verify against broker, not E005. DeepSeek: causal selection/cost review of generic evidence gates (not E005), winner's curse from 22 trials and reporting missingness. Google: primary source XM historical contract, spread/swap evidence and coverage/provenance, no E005 data. Grok: scarce, historical broker cost evidence only if essential; no duplicate calls.
+- Dot: coordinate isolated credential-free tester, narrow broker contract inventory (contract size, tick size/value, volume, stop/freeze, margin, commission/swap; no account identifiers), tests for partial fills/rejects, stop gaps, restart, DST. Generated ticks smoke only, not broker parity. Keep after-cost profitability and selection bias explicit; new hypotheses require distinct mechanism and fresh evidence. Every department records handoff and unresolved peer questions by the next checkpoint.
+
