@@ -6,7 +6,7 @@ Owner decision 30 Dec 2026 07:49 AEDT: every verified mistake is logged and coun
 |---|---:|---|
 | Dot | 2 | QC-001 reporting clarity, QC-008 verified submission fix |
 | DeepSeek | 1 | QC-002 (independent fix verified; peer response pending) |
-| Gemini | 2 | QC-003 clock/DST, QC-009 peer ingress-spec defect |
+| Gemini | 3 | QC-003 DST, QC-009 ingress, QC-010 economic label |
 | Google research | 2 | QC-004 tester provenance, QC-007 source provenance |
 | Claude | 0 | Paused; no new adjudicated item |
 | Astra | 0 | Transfer blocked; not a technical mistake |
@@ -48,3 +48,6 @@ Owner observed Q019 sitting unsent in DeepSeek composer. Verified textbox conten
 Q017 draft returns ACCEPT_L1S_C with OFI [12.4,-3.1], violates both positive. It also lacks causal source/receipt window and lagged baseline gate. One distinct ingress-spec root cause. Independent existing E007 branch 58c9aee cross-reviewed: negative OFI SKIP; shifted bin UNKNOWN; broken duration UNKNOWN, correct exact windows and both positive check. Gemini draft not integrated; Q021 challenge sent. VERIFIED FIX in actual independent fixture, peer correction pending.
 ### QC-006 update
 08a7677fbde6b336927ffba964d63c771a6b0cf8 remote verified. Dot reran 20/20, including 6 new malformed-clock tests. Type malformed, boolean/nonintegral offset, unhashable rule, missing observation or server datetime are explicit UNKNOWN without advancing state. VERIFIED FIX offline only.
+
+### QC-010 — Gemini Q021 economic-label mistake #3
+Draft: if entry_obs.verified_no_fill OR exit_obs.verified_no_fill, returns zero gross, regardless of filled entry, hiding an open/unresolved position. Nonzero fees and timestamps lack adequate validation. Unknown required family cannot be silently excluded using complete-case intersections. Q024 challenge sent. Independent 2abc3db9 fixture rejects missing exit and requires verified pre-entry no-fill/zero qty and fee; 13/13 Dot independent rerun. VERIFIED FIX in separate offline implementation, not peer draft. No new real execution.
