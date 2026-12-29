@@ -89,3 +89,13 @@ First local source ZIP failed pinned-file verification on clean extraction becau
 ### Rift independent data-quality QA (separate product)
 Five independently reproduced defects in prior isolated patch, corrections reported QA3 by builder; original protected, no new production changes. Independent read-only review pending. Do not imply 99 tests prove all data correct. Additional wall fixture cadence/typed band/negative notional concern remains separate.
 Current EA team counters: Dot2, DeepSeek2, Gemini5, Google3, internal coding4, Qwen4, Z.ai1, Mistral0 recorded (not audited). Rift QA register remains in isolated worktree, not public detail.
+
+### QC-022 — internal native receipt timing
+Initial compiled candidate wrote local receipt time at ledger write rather than quote call. Replaced with pre/post SymbolInfoTick UTC lower/upper-exclusive and monotonic bracket, tester receipt UTC blank. Independently checked in final source; native runtime still unverified.
+### QC-023 — internal native missing terminal scheduled outcome
+Initial detach only recorded unresolved virtual exit, missing incomplete no-signal/warmup or earlier session. Independent review reproduced source defect; final emits UNKNOWN scheduled outcome once for incomplete weekday if authorized write possible, external schedule reconciliation otherwise. Static verification, no native run.
+### QC-024 — internal native same-ms quote ambiguity
+Same vendor timestamp but changed quote initially unflagged; final marks quality UNKNOWN, repeated identical snapshot skipped. External acceptance must quarantine entire day even if earlier virtual exit row exists; no broker full stream claim.
+### QC-025 — internal native nonfinite result
+Final gross and optional net checked finite, otherwise UNKNOWN. Static verification. Single instance claim non-atomic remains documented limitation, not silently fixed.
+Internal coding counter now 8 (4 prior + QC022–025); Dot2, DeepSeek2, Gemini5, Google3, Qwen4, Z.ai1, Mistral0 recorded, Leo0 recorded. No counter for unavailable connection or honest unexecuted report. All errors corrected before delivering executable.
